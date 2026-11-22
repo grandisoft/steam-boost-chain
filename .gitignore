@@ -1,0 +1,46 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# ---- Go 构建缓存 ----
+.gocache/
+.gopath/
+
+# ---- 构建产物 ----
+dist/
+.build/
+.ui2/
+.tmp_purge/
+build/
+*.exe
+*.exe~
+*.msi
+*.zip
+*.tar.gz
+# 根目录下的 Linux 构建产物（cmd/launcher 是源码目录，不受影响）
+/launcher
+/core
+/steam-boost-chain
+
+# ---- 签名证书（含私钥，绝不入库）----
+signing/*.pfx
+signing/*.p12
+signing/*.key
+signing/*.pem
+
+# ---- 本地运行数据 ----
+config.json
+logs/
+plugins/
+config/avatarcache/
+.workbuddy/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

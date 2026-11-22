@@ -1,0 +1,181 @@
+{
+  "listen": "127.0.0.1:18888",
+  "controlListen": "127.0.0.1:18889",
+  "guiListen": "127.0.0.1:18890",
+  "upstream": "socks5://127.0.0.1:61080",
+  "proxyProtocol": "socks5",
+  "proxyHost": "127.0.0.1",
+  "proxyPort": 61080,
+  "autostart": false,
+  "minimizeToTray": true,
+  "closeAction": "exit",
+  "mode": "auto",
+  "defaultAction": "direct",
+  "logDir": "logs",
+  "retention": 1000,
+  "rules": [
+    {
+      "name": "steam-web-ui",
+      "action": "proxy",
+      "hosts": [
+        "store.steampowered.com",
+        "steamcommunity.com",
+        "*.steamcommunity.com",
+        "help.steampowered.com",
+        "api.steampowered.com",
+        "login.steampowered.com",
+        "login.steamcommunity.com",
+        "partner.steamgames.com",
+        "steamgames.com",
+        "www.steampowered.com",
+        "steampowered.com",
+        "steamcdn-a.akamaihd.net",
+        "steamcommunity-a.akamaihd.net",
+        "steamuserimages-a.akamaihd.net",
+        "*.steamusercontent.com",
+        "steamusercontent.com",
+        "*.steamstatic.com",
+        "steamstatic.com"
+      ]
+    },
+    {
+      "name": "steam-downloads-direct",
+      "action": "direct",
+      "hosts": [
+        "*.steamcontent.com",
+        "steamcontent.com",
+        "*.steamserver.net",
+        "steamserver.net",
+        "*.cs.steampowered.com",
+        "cs.steampowered.com",
+        "*.steamcdn-a.akamaihd.net.edgesuite.net",
+        "download.steampowered.com",
+        "media.steampowered.com"
+      ]
+    },
+    {
+      "name": "steam-local-direct",
+      "action": "direct",
+      "hosts": [
+        "steamloopback.host",
+        "localhost",
+        "*.localhost",
+        "127.0.0.1",
+        "::1",
+        "*.local"
+      ]
+    }
+  ],
+  "bypass": [
+    "localhost",
+    "127.0.0.1",
+    "::1",
+    "*.local",
+    "steamloopback.host",
+    "*.steamcontent.com",
+    "steamcontent.com",
+    "*.steamserver.net",
+    "steamserver.net",
+    "*.cs.steampowered.com",
+    "cs.steampowered.com",
+    "download.steampowered.com",
+    "media.steampowered.com"
+  ],
+  "games": [
+    {
+      "id": "wuwa-global",
+      "kind": "game",
+      "name": "鸣潮国际服",
+      "note": "Kuro Games 国际服启动器：启动器配置、公告、SDK、账号与登录全部走代理；游戏资源包与差异补丁固定直连。",
+      "enabled": true,
+      "features": [
+        {
+          "id": "prelogin",
+          "name": "登录前全部请求",
+          "action": "proxy",
+          "enabled": false,
+          "hosts": [
+            "*.wutheringwaves.com",
+            "*.kurogames.com",
+            "*.kurogames.net",
+            "*.kurogame.com",
+            "*.kurogame.net",
+            "*.aki-game.net",
+            "*.aki-game.com",
+            "*.aki-game2.net",
+            "*.aki.kuro.com"
+          ]
+        },
+        {
+          "id": "download",
+          "name": "下载更新与版本检测",
+          "action": "direct",
+          "enabled": false,
+          "hosts": [
+            "aki-config-*.aki-game.net",
+            "aki-config-*.aki-game2.net",
+            "cdn-*-hw-mc.aki-game.net",
+            "cdn-*-hw-mc.aki-game2.net",
+            "hw-mc.aki-game.net",
+            "hw-mc.aki-game2.net",
+            "us-datareceiver.aki-game.net",
+            "aki-gb-sdklog.kurogames.net",
+            "hw-pcdownload-aws.aki-game.net",
+            "hw-pcdownload-qcloud.aki-game.net",
+            "mirrors-package-mc.aki-game.net",
+            "mirrors-package-mc.aki-game.com",
+            "pcdownload-huoshan.aki-game.com",
+            "download.kurogames.net",
+            "download.kurogames.com"
+          ]
+        }
+      ],
+      "steamAppId": 3513350
+    },
+    {
+      "id": "hsr-global",
+      "kind": "game",
+      "name": "崩坏星穹铁道国际服",
+      "note": "HoYoverse 国际服（HoYoPlay 启动器）：hoyoverse 全域域名代理，补丁 CDN（starrails.com）固定直连。",
+      "enabled": true,
+      "features": [
+        {
+          "id": "prelogin",
+          "name": "登录前全部请求",
+          "action": "proxy",
+          "enabled": false,
+          "hosts": [
+            "*.hoyoverse.com"
+          ]
+        },
+        {
+          "id": "download",
+          "name": "下载更新",
+          "action": "direct",
+          "enabled": false,
+          "hosts": [
+            "*.starrails.com",
+            "download-oss.hoyoverse.com"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quick-switch",
+      "kind": "switcher",
+      "name": "快速切换",
+      "note": "读取 Steam 已记住的账号，带头像切换登录，并可附加 -dev / -websocket / -multi 参数启动。",
+      "enabled": true,
+      "settings": {
+        "steamPath": "",
+        "args": {
+          "dev": false,
+          "websocket": false,
+          "multi": false
+        }
+      },
+      "features": []
+    }
+  ],
+  "gamesVersion": 6
+}

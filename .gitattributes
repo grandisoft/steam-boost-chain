@@ -1,0 +1,16 @@
+# 统一用 LF：项目同时要在 Windows 与 SteamOS / Linux 上跑，
+# CRLF 的 shell 脚本在 Linux 下会因 `\r` 直接报错。
+* text=auto eol=lf
+
+# Windows 专有脚本保持 CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制资源，别当文本处理
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.exe binary
+*.pfx binary
