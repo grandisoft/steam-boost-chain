@@ -376,6 +376,16 @@ GO=/path/to/go/bin/go ./build.sh
 
 Windows 包结构是「一个 exe + 一个 `_internal` 目录 + 核心」：界面用 onedir 而不是 onefile，避免每次启动都把几十 MB 的 Qt 运行库解压到临时目录（那会让冷启动慢好几秒）。
 
+## 源码仓库
+
+源码托管在 GitLab：<https://gitlab.com/wknet1988/steam-boost-chain>
+
+```bash
+git clone https://gitlab.com/wknet1988/steam-boost-chain.git
+```
+
+本仓库默认忽略 `signing/*.pfx`（自签名证书含私钥，由 `sign.py` 在本机按需生成）、`dist/`、`.venv/`、`.gocache/` 与本地 `config.json`、`plugins/`，避免把私钥、构建产物和本机运行数据推上去。
+
 ## 许可与风险提示
 
 本项目仅用于本地网络调试。MITM 模式会解密经过本机的 HTTPS 流量，请仅在自己的设备上使用，并妥善保管 CA 私钥。
