@@ -11,11 +11,11 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Steam Boost Chain"
-# 主版本号保持 1.0.0：还在开发期，功能与插件模型随时会动，先用 alpha 序号区分
-# 每一次出包（build.sh 每次构建前自动 +1，可用 SBC_ALPHA=<n> 指定重出同一版）。
+# 主版本号保持 1.0.0：还在开发期，功能与插件模型随时会动，用「通道 + 序号」
+# 区分每一次出包。序号由 build.sh 每次构建前自动 +1，可用 SBC_ALPHA=<n> 指定重出同一版。
 APP_VERSION = "1.0.0"
-APP_ALPHA = 25
-APP_CHANNEL = "alpha"
+APP_ALPHA = 1
+APP_CHANNEL = "beta"
 APP_ID = "SteamBoostChain"
 
 CORE_NAME = "steam-boost-chain-core"
@@ -89,7 +89,7 @@ def logs_dir() -> Path:
 
 
 def version_full() -> str:
-    """不带前缀的完整版本：1.0.0-alpha-3。"""
+    """不带前缀的完整版本：1.0.0-beta-1。"""
     return f"{APP_VERSION}-{APP_CHANNEL}-{APP_ALPHA}"
 
 

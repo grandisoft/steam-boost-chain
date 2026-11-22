@@ -43,16 +43,18 @@ echo "==> 生成图标与 Windows 资源"
 "$PYTHON" tools/make_icon.py
 "$PYTHON" tools/make_syso.py
 
-# 版本号固定 1.0.0，开发期用 alpha 序号区分每次出包（写回 paths.py，界面读它）。
+# 版本号固定 1.0.0，出包用「通道 + 序号」区分（写回 paths.py，界面读它）。
+# 通道取 paths.py 里的 APP_CHANNEL（alpha / beta），序号每次 +1；
 # SBC_ALPHA=<n> 可指定序号，用于重出同一个包而不推进计数。
 if [ -n "${SBC_ALPHA:-}" ]; then
   ALPHA="$("$PYTHON" tools/bump_alpha.py --set "$SBC_ALPHA")"
 else
   ALPHA="$("$PYTHON" tools/bump_alpha.py)"
 fi
-APP_FULL="1.0.0-alpha-$ALPHA"
+CHANNEL="$("$PYTHON" -c "import re,pathlib;print(re.search(r'APP_CHANNEL = \"([a-z]+)\"', pathlib.Path('app/sbs/paths.py').read_text(encoding='utf-8')).group(1))")"
+APP_FULL="1.0.0-$CHANNEL-$ALPHA"
 echo "    版本：$APP_FULL"
-GO_LDFLAGS="-s -w -X main.alphaVersion=$ALPHA"
+GO_LDFLAGS="-s -w -X main.channel=$CHANNEL -X main.buildSerial=$ALPHA"
 
 # 覆盖安装：旧文件若被运行中的进程占用，先改名成 .old 再放入新文件
 install_file() {

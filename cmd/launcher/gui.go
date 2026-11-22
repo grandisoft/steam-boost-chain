@@ -290,18 +290,21 @@ const guiWindowSize = "1280,720" // 16:9
 // appVersion is the single human-facing version string: it shows up in the
 // sidebar footer and on the GUI "关于" page.
 //
-// 主版本号固定 1.0.0：还在开发期，功能与插件模型随时会动，开发版靠 alpha 序号
-// 区分（alphaVersion 由 build.sh 通过 -ldflags -X main.alphaVersion=<n> 注入，
-// 与 Windows 界面读的 app/sbs/paths.py 是同一个计数）。
+// 主版本号固定 1.0.0：还在开发期，功能与插件模型随时会动，出包靠「通道 + 序号」
+// 区分（channel / buildSerial 由 build.sh 通过 -ldflags -X 注入，与 Windows 界面
+// 读的 app/sbs/paths.py 是同一个计数）。
 const appVersion = "1.0.0"
 
-var alphaVersion = ""
+var (
+	channel     = "alpha"
+	buildSerial = ""
+)
 
 func versionString() string {
-	if alphaVersion == "" {
+	if buildSerial == "" {
 		return appVersion
 	}
-	return appVersion + "-alpha-" + alphaVersion
+	return appVersion + "-" + channel + "-" + buildSerial
 }
 
 func guiURL(cfg *core.Config) string {

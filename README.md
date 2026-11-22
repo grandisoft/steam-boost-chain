@@ -84,7 +84,7 @@ Windows 版是原生 Qt（PySide6）窗口，不再是浏览器套壳，也不�
 
 侧栏顶端是 Valve 官方 Steam 徽标 + 「BOOST CHAIN」，底部显示核心状态、运行时长与版本号。托盘常驻，双击图标即可唤回窗口。
 
-**版本号**：主版本固定 `1.0.0`，开发期每次出包在后面追加 alpha 序号（如 `v1.0.0-alpha-12`），序号存在 `app/sbs/paths.py` 的 `APP_ALPHA`，`build.sh` 构建前自动 +1；重出同一个包时用 `SBC_ALPHA=<n> ./build.sh` 指定序号。SteamOS 启动器与核心的版本串由同一序号注入（`-ldflags -X main.alphaVersion`）。
+**版本号**：主版本固定 `1.0.0`，出包用「通道 + 序号」区分（如 `v1.0.0-beta-1`）。通道存在 `app/sbs/paths.py` 的 `APP_CHANNEL`（`alpha` / `beta`），序号存在 `APP_ALPHA`，`build.sh` 构建前自动 +1；重出同一个包时用 `SBC_ALPHA=<n> ./build.sh` 指定序号。SteamOS 启动器与核心的版本串由同一组值注入（`-ldflags -X main.channel / main.buildSerial`）。
 
 **为什么换掉浏览器界面**：旧版把页面跑在独立的 Chromium 应用窗口里，冷启动慢、常驻内存几百 MB，每次刷新都要重建整页 DOM。现在页面是原生控件，流量表由 `QAbstractTableModel` 增量刷新，轮询只在窗口可见时进行——缩到托盘后几乎不占 CPU。
 

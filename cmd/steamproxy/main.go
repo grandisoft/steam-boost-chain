@@ -13,17 +13,21 @@ import (
 	"steamboostchain/internal/core"
 )
 
-// 主版本号固定 1.0.0，开发期靠 alpha 序号区分每次出包；alphaVersion 由
-// build.sh 通过 -ldflags -X main.alphaVersion=<n> 注入。
+// 主版本号固定 1.0.0，开发期靠「通道 + 序号」区分每次出包；channel 与
+// buildSerial 由 build.sh 通过 -ldflags -X 注入，和 Windows 界面读的
+// app/sbs/paths.py 是同一个版本串。
 const version = "1.0.0"
 
-var alphaVersion = ""
+var (
+	channel     = "alpha"
+	buildSerial = ""
+)
 
 func versionString() string {
-	if alphaVersion == "" {
+	if buildSerial == "" {
 		return version
 	}
-	return version + "-alpha-" + alphaVersion
+	return version + "-" + channel + "-" + buildSerial
 }
 
 func main() {

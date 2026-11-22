@@ -141,11 +141,16 @@ class PluginGroupTest(unittest.TestCase):
 
 
 class VersionTest(unittest.TestCase):
-    def test_version_keeps_1_0_0_with_alpha_build(self) -> None:
+    def test_version_keeps_1_0_0_with_channel_build(self) -> None:
         self.assertEqual(paths.APP_VERSION, "1.0.0")
-        self.assertGreaterEqual(paths.APP_ALPHA, 1)
-        self.assertEqual(paths.version_full(), f"1.0.0-alpha-{paths.APP_ALPHA}")
-        self.assertEqual(paths.version_text(), f"v1.0.0-alpha-{paths.APP_ALPHA}")
+        # 通道区分开发期出包：alpha 打样、beta 公测；序号由 build.sh 每次 +1，
+        # 源码里存的是"上一次用过的值"，所以允许为 0（尚未出过该通道的包）。
+        self.assertIn(paths.APP_CHANNEL, ("alpha", "beta"))
+        self.assertGreaterEqual(paths.APP_ALPHA, 0)
+        self.assertEqual(
+            paths.version_full(), f"1.0.0-{paths.APP_CHANNEL}-{paths.APP_ALPHA}")
+        self.assertEqual(
+            paths.version_text(), f"v1.0.0-{paths.APP_CHANNEL}-{paths.APP_ALPHA}")
 
 
 if __name__ == "__main__":
