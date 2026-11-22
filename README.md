@@ -2,6 +2,8 @@
 
 监视 Steam 客户端的网页加载行为，把**网页/商店/社区流量**送到你设定的代理，同时让**游戏下载与 CDN 保持直连**。Go 写的跨平台核心 + Windows 原生桌面界面（PySide6）+ SteamOS 启动器。
 
+**下载**：[v1.0.0-beta-1](https://gitlab.com/wknet1988/steam-boost-chain/-/releases) —— Windows x64 免安装包 / SteamOS tar.gz。
+
 ![游戏加速](assets/screenshots/plugins.png)
 
 游戏加速按插件组织：每个游戏一张卡片，封面下是该游戏的加速开关；点开后在下方展开设置项，改完保存即写入插件文件。
