@@ -12,6 +12,7 @@ from typing import Any
 GAME = "game"
 DNS = "dns"
 SWITCHER = "switcher"
+HOTSPOT = "hotspot"
 DEFAULT_ICON = "◆"
 
 KINDS: dict[str, dict[str, str]] = {
@@ -29,6 +30,14 @@ KINDS: dict[str, dict[str, str]] = {
         "note": (
             "读取 Steam 本地记住的账号，带头像与昵称列出；切换时改 loginusers.vdf "
             "与自动登录注册表项，再按所选参数（-dev / -websocket / -multi）重启 Steam。"),
+    },
+    HOTSPOT: {
+        "title": "链式热点",
+        "icon": "◉",
+        "note": (
+            "用无线网卡开一个 Wi-Fi 热点，把连上来的设备流量接到本程序。分路模式下"
+            "先按规则判断再决定走上游还是直连；全局模式下所有流量一律进上游。"
+            "流量接管依赖 WinDivert（随程序下载），需要管理员权限。"),
     },
     DNS: {
         "title": "分路解析",

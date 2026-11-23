@@ -195,7 +195,7 @@ func TestLoginAuthGoesProxy(t *testing.T) {
 	}
 	for _, host := range []string{
 		"accounts.google.com",
-		"www.google.com",       // 登录页的 reCAPTCHA
+		"www.google.com", // 登录页的 reCAPTCHA
 		"appleid.apple.com",
 		"www.facebook.com",
 		"api.x.com",
@@ -302,8 +302,8 @@ func TestGamesPersistAndNormalize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 4 {
-		t.Fatalf("default config should seed 2 games + dns-split + quick-switch, got %d", len(cfg.Games))
+	if len(cfg.Games) != 5 {
+		t.Fatalf("default config should seed 2 games + dns-split + quick-switch + chain-hotspot, got %d", len(cfg.Games))
 	}
 
 	games := cfg.GetGames()

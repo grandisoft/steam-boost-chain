@@ -14,8 +14,8 @@ func TestPluginsSeededOnFirstRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 4 {
-		t.Fatalf("want 4 built-in plugins (2 games + dns-split + quick-switch), got %d", len(cfg.Games))
+	if len(cfg.Games) != 5 {
+		t.Fatalf("want 5 built-in plugins (2 games + dns-split + quick-switch + chain-hotspot), got %d", len(cfg.Games))
 	}
 	for _, id := range []string{"wuwa-global", "hsr-global", "dns-split"} {
 		path := filepath.Join(dir, "plugins", id+".json")
@@ -113,14 +113,14 @@ func TestBrokenPluginFileIgnored(t *testing.T) {
 	if err == nil {
 		t.Error("expected an error for the broken file")
 	}
-	if len(games) != 4 {
+	if len(games) != 5 {
 		t.Fatalf("healthy plugins should still load, got %d", len(games))
 	}
 	// 重新扫描时坏文件不该把好插件清空
 	if err := cfg.ReloadPlugins(); err != nil && len(cfg.Games) == 0 {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 4 {
+	if len(cfg.Games) != 5 {
 		t.Errorf("rescan dropped healthy plugins: %d", len(cfg.Games))
 	}
 }

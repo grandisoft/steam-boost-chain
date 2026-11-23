@@ -53,6 +53,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	// 热点开不起来（没网卡、没驱动）不该拦住核心：照常服务 Steam 代理即可。
+	if err := proxy.AutoStartHotspot(); err != nil {
+		fmt.Fprintln(os.Stderr, "hotspot:", err)
+	}
+
 	up := cfg.UpstreamURL()
 	if up == "" {
 		up = "(未设置 · 全部直连)"

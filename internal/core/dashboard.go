@@ -157,6 +157,8 @@ func (p *Proxy) startControl() error {
 			http.Error(w, "GET or PUT required", http.StatusMethodNotAllowed)
 		}
 	})
+	// 链式热点：状态、启停与模式切换。
+	mux.HandleFunc("/api/hotspot", p.hotspot.HandleHotspot)
 	// 插件目录是清单的真实来源：用户往里丢/改文件后，界面点「重新扫描」走这里。
 	mux.HandleFunc("/api/plugins/rescan", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {

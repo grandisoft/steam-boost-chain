@@ -278,12 +278,33 @@ func DefaultDNSPlugins() []GameProfile {
 // 原样保存；它没有域名规则，features 留空。
 func DefaultSwitcherPlugin() GameProfile {
 	return GameProfile{
-		ID:      SwitcherPluginID,
-		Kind:    "switcher",
-		Name:    "快速切换",
-		Enabled: true,
-		Note:    "读取 Steam 已记住的账号，带头像切换登录，并可附加 -dev / -websocket / -multi 参数启动。",
+		ID:       SwitcherPluginID,
+		Kind:     "switcher",
+		Name:     "快速切换",
+		Enabled:  true,
+		Note:     "读取 Steam 已记住的账号，带头像切换登录，并可附加 -dev / -websocket / -multi 参数启动。",
 		Settings: json.RawMessage(`{"steamPath":"","args":{"dev":false,"websocket":false,"multi":false}}`),
+		Features: []GameFeature{},
+	}
+}
+
+// HotspotKind 是「链式热点」的类型：它不按域名匹配，而是把整块无线网卡上
+// 的流量接到本程序（见 hotspot.go）。features 留空，配置全在 settings 里。
+const HotspotKind = "hotspot"
+
+// DefaultHotspotPlugin 是内置的链式热点插件。
+//
+// 默认分路模式：热点客户端先经过本程序，再按规则决定走上游还是直连。切成
+// global 就变成"全局热点"——所有流量一律进上游，不看规则。
+func DefaultHotspotPlugin() GameProfile {
+	return GameProfile{
+		ID:      HotspotPluginID,
+		Kind:    HotspotKind,
+		Name:    "链式热点",
+		Enabled: true,
+		Note:    "用无线网卡开热点，把连上来的设备流量接到本程序：分路模式按规则走，全局模式一律走上游。",
+		Settings: json.RawMessage(
+			`{"mode":"split","adapter":"","autoStart":false}`),
 		Features: []GameFeature{},
 	}
 }
@@ -293,7 +314,8 @@ func DefaultSwitcherPlugin() GameProfile {
 func DefaultPlugins() []GameProfile {
 	out := DefaultGames()
 	out = append(out, DefaultDNSPlugins()...)
-	return append(out, DefaultSwitcherPlugin())
+	out = append(out, DefaultSwitcherPlugin())
+	return append(out, DefaultHotspotPlugin())
 }
 
 // cleanGames trims and de-duplicates host lists so hand-edited configs stay

@@ -22,6 +22,7 @@ from .context import AppContext
 from .pages_about import AboutPage
 from .pages_config import RulesPage, SettingsPage
 from .pages_dns import DnsSplitPage
+from .pages_hotspot import HotspotPage
 from .pages_plugins import PluginsPage
 from .pages_switcher import QuickSwitchPage
 from .pages_monitor import OverviewPage, TrafficPage
@@ -223,6 +224,10 @@ class MainWindow(QMainWindow):
             plugin = next((p for p in self.ctx.config.get("games") or []
                            if p.get("kind") == kind), {"id": "quick-switch", "kind": kind})
             page = QuickSwitchPage(self.ctx, plugin)
+        elif kind == plugin_kinds.HOTSPOT:
+            plugin = next((p for p in self.ctx.config.get("games") or []
+                           if p.get("kind") == kind), {"id": "chain-hotspot", "kind": kind})
+            page = HotspotPage(self.ctx, plugin)
         else:
             page = PluginsPage(self.ctx, kind=kind)
         page.setObjectName("pluginPage")

@@ -187,6 +187,17 @@ QCheckBox::indicator:checked {{
 }}
 QCheckBox::indicator:hover {{ border-color: {ACCENT}; }}
 
+/* 单选：默认指示器在深色底上几乎看不见选中态，这里自己画一个 */
+QRadioButton {{ color: {TEXT}; spacing: 7px; }}
+QRadioButton::indicator {{
+    width: 14px; height: 14px; border: 1px solid #4a6a86; border-radius: 7px;
+    background: #101822;
+}}
+QRadioButton::indicator:checked {{
+    border: 4px solid {ACCENT_DEEP}; background: {TEXT_BRIGHT};
+}}
+QRadioButton::indicator:hover {{ border-color: {ACCENT}; }}
+
 /* ---------- 表格 ---------- */
 QTableView {{
     background-color: #101822; alternate-background-color: #131e29;

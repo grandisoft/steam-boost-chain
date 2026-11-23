@@ -31,11 +31,15 @@ type Proxy struct {
 
 	server  *http.Server
 	control *http.Server
+
+	// 链式热点：把无线热点上的流量接到本代理。见 hotspot.go。
+	hotspot *Hotspot
 }
 
 func NewProxy(cfg *Config, store *Store) *Proxy {
 	p := &Proxy{cfg: cfg, store: store}
 	p.rebuild()
+	p.hotspot = NewHotspot(p)
 	return p
 }
 
@@ -300,6 +304,10 @@ func (p *Proxy) Start() error {
 }
 
 func (p *Proxy) Shutdown(ctx context.Context) {
+	// 热点要先关：它挂着 WinDivert 句柄和监听端口。
+	if p.hotspot != nil {
+		_ = p.hotspot.Stop()
+	}
 	if p.control != nil {
 		_ = p.control.Shutdown(ctx)
 	}
