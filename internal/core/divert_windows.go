@@ -59,37 +59,38 @@ type divertAPI struct {
 }
 
 var (
-	divertOnce sync.Once
-	divertLib  *divertAPI
-	divertErr  error
+	divertMu  sync.Mutex
+	divertLib *divertAPI
 )
 
+// loadDivert 懒加载 WinDivert.dll。失败**不缓存**：用户点「下载驱动」把文件放
+// 进来之后，下一次开热点得能直接成功，而不是要重启核心才认。
 func loadDivert(baseDir string) (*divertAPI, error) {
-	divertOnce.Do(func() {
-		dir := DivertDir(baseDir)
-		dllPath := filepath.Join(dir, "WinDivert.dll")
-		if _, err := os.Stat(dllPath); err != nil {
-			divertErr = fmt.Errorf("缺少 WinDivert 驱动：%s（在热点页面点「下载驱动」）", dllPath)
-			return
-		}
-		if _, err := os.Stat(filepath.Join(dir, "WinDivert64.sys")); err != nil {
-			divertErr = fmt.Errorf("缺少 WinDivert64.sys，请重新下载驱动到 %s", dir)
-			return
-		}
-		dll := syscall.NewLazyDLL(dllPath)
-		if err := dll.Load(); err != nil {
-			divertErr = fmt.Errorf("加载 WinDivert.dll 失败：%w", err)
-			return
-		}
-		divertLib = &divertAPI{
-			dll:   dll,
-			open:  dll.NewProc("WinDivertOpen"),
-			recv:  dll.NewProc("WinDivertRecv"),
-			send:  dll.NewProc("WinDivertSend"),
-			close: dll.NewProc("WinDivertClose"),
-		}
-	})
-	return divertLib, divertErr
+	divertMu.Lock()
+	defer divertMu.Unlock()
+	if divertLib != nil {
+		return divertLib, nil
+	}
+	dir := DivertDir(baseDir)
+	dllPath := filepath.Join(dir, "WinDivert.dll")
+	if _, err := os.Stat(dllPath); err != nil {
+		return nil, fmt.Errorf("缺少 WinDivert 驱动：%s（在热点页面点「下载驱动」）", dllPath)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "WinDivert64.sys")); err != nil {
+		return nil, fmt.Errorf("缺少 WinDivert64.sys，请重新下载驱动到 %s", dir)
+	}
+	dll := syscall.NewLazyDLL(dllPath)
+	if err := dll.Load(); err != nil {
+		return nil, fmt.Errorf("加载 WinDivert.dll 失败：%w", err)
+	}
+	divertLib = &divertAPI{
+		dll:   dll,
+		open:  dll.NewProc("WinDivertOpen"),
+		recv:  dll.NewProc("WinDivertRecv"),
+		send:  dll.NewProc("WinDivertSend"),
+		close: dll.NewProc("WinDivertClose"),
+	}
+	return divertLib, nil
 }
 
 // divertHandle 是一次过滤会话。

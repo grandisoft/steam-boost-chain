@@ -206,7 +206,8 @@ func (h *Hotspot) Start() error {
 	if rerr != nil {
 		// 热点已经开起来了，但流量没接管：如实告诉用户，别让他以为设备能上网。
 		h.mu.Lock()
-		h.state.Note = "热点已开启，但流量接管失败：" + rerr.Error()
+		h.state.Note = "热点已开启，但流量接管失败：" + rerr.Error() +
+			"（装好驱动后关闭再开启一次热点即可）"
 		h.mu.Unlock()
 	} else {
 		h.mu.Lock()
