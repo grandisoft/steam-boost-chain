@@ -43,7 +43,7 @@ func openGUIWindow(rawurl string) {
 }
 
 func osProgramFiles() string   { return os.Getenv("ProgramFiles") }
-func osProgramFiles86() string  { return os.Getenv("ProgramFiles(x86)") }
+func osProgramFiles86() string { return os.Getenv("ProgramFiles(x86)") }
 func fileExists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
@@ -103,18 +103,18 @@ type trayWndClass struct {
 }
 
 type trayMsg struct {
-	Hwnd   syscall.Handle
+	Hwnd    syscall.Handle
 	Message uint32
-	WParam uintptr
-	LParam int
-	Time   uint32
-	PtX    int32
-	PtY    int32
+	WParam  uintptr
+	LParam  int
+	Time    uint32
+	PtX     int32
+	PtY     int32
 }
 
 var (
-	user32  = syscall.NewLazyDLL("user32.dll")
-	shell32 = syscall.NewLazyDLL("shell32.dll")
+	user32   = syscall.NewLazyDLL("user32.dll")
+	shell32  = syscall.NewLazyDLL("shell32.dll")
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 
 	procRegisterClass   = user32.NewProc("RegisterClassExW")
@@ -178,7 +178,7 @@ func startTray(state *appState) {
 
 		// Load our own icon from the exe resource (APP_ICON), scaled to tray size.
 		resName, _ := syscall.UTF16PtrFromString("APP_ICON")
-		icon, _, _ := procLoadImage.Call(hInst, uintptr(unsafe.Pointer(resName)), 1 /*IMAGE_ICON*/,
+		icon, _, _ := procLoadImage.Call(hInst, uintptr(unsafe.Pointer(resName)), 1, /*IMAGE_ICON*/
 			16, 16, 0 /*LR_DEFAULTCOLOR*/)
 		if icon == 0 {
 			icon, _, _ = procLoadIcon.Call(0, 32512) // fallback: IDI_APPLICATION

@@ -19,8 +19,8 @@ import (
 
 // appState is shared between the launcher and the GUI handlers.
 type appState struct {
-	mu             sync.RWMutex
-	cfg            *core.Config
+	mu              sync.RWMutex
+	cfg             *core.Config
 	steamCmd        *exec.Cmd
 	steamPath       string
 	steamOverride   string

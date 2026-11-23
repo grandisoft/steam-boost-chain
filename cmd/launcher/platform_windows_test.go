@@ -7,10 +7,10 @@ import "testing"
 func TestRegSubKeyStripsHivePrefix(t *testing.T) {
 	cases := map[string]string{
 		`HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`: `Software\Microsoft\Windows\CurrentVersion\Internet Settings`,
-		`HKLM\SOFTWARE\Valve\Steam`:                                       `SOFTWARE\Valve\Steam`,
-		`HKEY_CURRENT_USER\Software\Valve\Steam`:                          `Software\Valve\Steam`,
-		`Software\Valve\Steam`:                                            `Software\Valve\Steam`,
-		`HKCU/Software/Valve/Steam`:                                       `Software\Valve\Steam`,
+		`HKLM\SOFTWARE\Valve\Steam`:                                        `SOFTWARE\Valve\Steam`,
+		`HKEY_CURRENT_USER\Software\Valve\Steam`:                           `Software\Valve\Steam`,
+		`Software\Valve\Steam`:                                             `Software\Valve\Steam`,
+		`HKCU/Software/Valve/Steam`:                                        `Software\Valve\Steam`,
 	}
 	for in, want := range cases {
 		if got := regSubKey(in); got != want {

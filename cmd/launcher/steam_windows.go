@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	th32csSnapProc = 0x00000002
-	maxPath        = 260
+	th32csSnapProc   = 0x00000002
+	maxPath          = 260
 	processTerminate = 0x0001
 )
 

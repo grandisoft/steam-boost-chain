@@ -14,8 +14,8 @@ import (
 )
 
 type linuxBackup struct {
-	Kioslaverc []byte `json:"kioslaverc"`
-	HasKde     bool   `json:"hasKde"`
+	Kioslaverc []byte            `json:"kioslaverc"`
+	HasKde     bool              `json:"hasKde"`
 	GSettings  map[string]string `json:"gsettings"`
 }
 
@@ -111,11 +111,11 @@ func configureProxy(cfg *core.Config) error {
 	// GNOME settings, if present.
 	if _, err := exec.LookPath("gsettings"); err == nil {
 		sets := map[string]string{
-			"mode":        "'manual'",
-			"http host":   fmt.Sprintf("'%s'", host),
-			"http port":   port,
-			"https host":  fmt.Sprintf("'%s'", host),
-			"https port":  port,
+			"mode":       "'manual'",
+			"http host":  fmt.Sprintf("'%s'", host),
+			"http port":  port,
+			"https host": fmt.Sprintf("'%s'", host),
+			"https port": port,
 		}
 		for _, k := range []string{"mode", "http host", "http port", "https host", "https port"} {
 			args := append([]string{"set", "org.gnome.system.proxy"}, strings.Fields(k)...)

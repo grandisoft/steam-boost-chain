@@ -25,11 +25,11 @@ const (
 
 // Registry access uses advapi32 directly: no reg.exe process, no console flash.
 var (
-	advapi32       = syscall.NewLazyDLL("advapi32.dll")
-	procCreateKey  = advapi32.NewProc("RegCreateKeyExW")
-	procOpenKey    = advapi32.NewProc("RegOpenKeyExW")
-	procQueryValue = advapi32.NewProc("RegQueryValueExW")
-	procSetValue   = advapi32.NewProc("RegSetValueExW")
+	advapi32        = syscall.NewLazyDLL("advapi32.dll")
+	procCreateKey   = advapi32.NewProc("RegCreateKeyExW")
+	procOpenKey     = advapi32.NewProc("RegOpenKeyExW")
+	procQueryValue  = advapi32.NewProc("RegQueryValueExW")
+	procSetValue    = advapi32.NewProc("RegSetValueExW")
 	procDeleteValue = advapi32.NewProc("RegDeleteValueW")
 )
 
@@ -198,24 +198,24 @@ func regQueryValue(path, name string) (string, bool) {
 }
 
 type proxyBackup struct {
-	Enable     string `json:"enable"`
-	Server     string `json:"server"`
-	Override   string `json:"override"`
-	HasEnable  bool   `json:"hasEnable"`
-	HasServer  bool   `json:"hasServer"`
-	HasOverride bool  `json:"hasOverride"`
+	Enable      string `json:"enable"`
+	Server      string `json:"server"`
+	Override    string `json:"override"`
+	HasEnable   bool   `json:"hasEnable"`
+	HasServer   bool   `json:"hasServer"`
+	HasOverride bool   `json:"hasOverride"`
 }
 
 var (
-	wininet             = syscall.NewLazyDLL("wininet.dll")
-	setOption           = wininet.NewProc("InternetSetOptionW")
-	procSendMsgTimeout  = user32.NewProc("SendMessageTimeoutW")
+	wininet            = syscall.NewLazyDLL("wininet.dll")
+	setOption          = wininet.NewProc("InternetSetOptionW")
+	procSendMsgTimeout = user32.NewProc("SendMessageTimeoutW")
 )
 
 const (
-	hwndBroadcast    = 0xffff
-	wmSettingChange  = 0x001a
-	smtoAbortIfHung  = 0x0002
+	hwndBroadcast   = 0xffff
+	wmSettingChange = 0x001a
+	smtoAbortIfHung = 0x0002
 )
 
 func refreshWinINET() {
