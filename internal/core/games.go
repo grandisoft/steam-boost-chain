@@ -319,17 +319,16 @@ const CloudSavePluginID = "ludonimbus"
 
 // DefaultCloudSavePlugin 是内置的「云存档+」插件。
 //
-// installPath 留空表示自动探测（注册表 + 常见安装目录）；autoStart 勾上时
-// 启动本程序会顺带把 Ludonimbus 拉起来常驻托盘。
+// 引擎（Ludonimbus 的 core）编在发行包里，不需要 installPath，也没有常驻
+// 进程可自启：同步由 Steam 快捷方式调 ludonimbus-run 完成，设置留空即可。
 func DefaultCloudSavePlugin() GameProfile {
 	return GameProfile{
-		ID:      CloudSavePluginID,
-		Kind:    CloudSaveKind,
-		Name:    "云存档+",
-		Enabled: true,
-		Note:    "把非 Steam 游戏、模拟器、民间移植版的存档同步到你自己的云盘：启动前拉取、退出后上传，每个版本都留档。",
-		Settings: json.RawMessage(
-			`{"installPath":"","autoStart":false}`),
+		ID:       CloudSavePluginID,
+		Kind:     CloudSaveKind,
+		Name:     "云存档+",
+		Enabled:  true,
+		Note:     "把非 Steam 游戏、模拟器、民间移植版的存档同步到你自己的云盘：启动前拉取、退出后上传，每个版本都留档。",
+		Settings: json.RawMessage(`{}`),
 		Features: []GameFeature{},
 	}
 }

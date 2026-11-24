@@ -9,6 +9,10 @@ venv/
 .gocache/
 .gopath/
 
+# ---- Rust（云存档+ 引擎）----
+target/
+tools/ludonimbus-bridge/target/
+
 # ---- 构建产物 ----
 dist/
 .build/

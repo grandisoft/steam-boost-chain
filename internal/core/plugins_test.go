@@ -503,15 +503,13 @@ func TestCloudSavePluginDefaults(t *testing.T) {
 	if p.Kind != CloudSaveKind || p.ID != CloudSavePluginID {
 		t.Fatalf("kind/id 不对: %+v", p)
 	}
-	var s struct {
-		InstallPath string `json:"installPath"`
-		AutoStart   bool   `json:"autoStart"`
-	}
+	// 引擎随包发布，没有安装路径也没有常驻进程，设置就该是空对象。
+	var s map[string]any
 	if err := json.Unmarshal(p.Settings, &s); err != nil {
 		t.Fatal(err)
 	}
-	if s.InstallPath != "" || s.AutoStart {
-		t.Errorf("默认设置应为空路径 + 不自动启动，实际 %+v", s)
+	if len(s) != 0 {
+		t.Errorf("默认设置应为空对象，实际 %s", string(p.Settings))
 	}
 	if len(p.Features) != 0 {
 		t.Error("云存档+ 不参与域名路由，features 应为空")

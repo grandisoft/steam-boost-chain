@@ -103,6 +103,24 @@ echo "==> 构建 SteamOS / linux-amd64（Go 启动器）"
 GOOS=linux GOARCH=amd64 "$GO" build -trimpath -ldflags="$GO_LDFLAGS" -o dist/steamos/steam-boost-chain-core ./cmd/steamproxy
 GOOS=linux GOARCH=amd64 "$GO" build -trimpath -ldflags="$GO_LDFLAGS" -o dist/steamos/steam-boost-chain ./cmd/launcher
 
+# 云存档引擎：上游 Ludonimbus 的 core 编成 bridge（JSON 命令）+ runner
+# （Steam 启动包装器）。源码在 third_party/ludonimbus，桥在 tools/ludonimbus-bridge。
+CLOUD_READY=0
+CARGO_BIN="${CARGO:-cargo}"
+if command -v "$CARGO_BIN" >/dev/null 2>&1; then
+  echo "==> 构建云存档引擎（Rust）"
+  export CARGO_TARGET_DIR="$PWD/.build/rust-target"
+  ( cd tools/ludonimbus-bridge && "$CARGO_BIN" build --release ) || {
+    echo "   bridge 编译失败"; exit 1; }
+  ( cd third_party/ludonimbus && "$CARGO_BIN" build --release -p ludonimbus-runner ) || {
+    echo "   runner 编译失败"; exit 1; }
+  cp "$CARGO_TARGET_DIR/release/ludonimbus-bridge.exe" .build/
+  cp "$CARGO_TARGET_DIR/release/ludonimbus-run.exe" .build/
+  CLOUD_READY=1
+else
+  echo "==> 跳过云存档引擎：没找到 cargo（装 rustup 后重跑）"
+fi
+
 echo "==> 代码签名（Windows）"
 if [ "$UI_READY" = 1 ]; then
   "$PYTHON" sign.py .build/ui-dist/steam-boost-chain/steam-boost-chain.exe .build/steam-boost-chain-core.exe || true
@@ -112,6 +130,10 @@ fi
 
 echo "==> 安装到 $WIN_STAGE"
 install_file ".build/steam-boost-chain-core.exe" "$WIN_STAGE/steam-boost-chain-core.exe"
+if [ "$CLOUD_READY" = 1 ]; then
+  install_file ".build/ludonimbus-bridge.exe" "$WIN_STAGE/cloudsave/bin/ludonimbus-bridge.exe"
+  install_file ".build/ludonimbus-run.exe" "$WIN_STAGE/cloudsave/bin/ludonimbus-run.exe"
+fi
 if [ "$UI_READY" = 1 ]; then
   SBC_UI_SRC=".build/ui-dist/steam-boost-chain" SBC_UI_DST="$WIN_STAGE" "$PYTHON" - <<'PY'
 import os, shutil

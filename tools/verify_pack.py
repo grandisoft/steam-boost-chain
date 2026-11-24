@@ -13,6 +13,9 @@ NEED = [
     "config.json",
     "README.md",
     "icon.png",
+    # 云存档+ 的引擎随包发布，缺了插件页就只能提示「引擎不可用」。
+    "cloudsave/bin/ludonimbus-bridge.exe",
+    "cloudsave/bin/ludonimbus-run.exe",
 ]
 
 

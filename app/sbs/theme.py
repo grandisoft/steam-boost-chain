@@ -239,6 +239,11 @@ QLabel#chip {{
     background-color: #1d2a36; color: #7fb3e0; border: 1px solid #2c4a63;
     border-radius: 8px; padding: 2px 8px; font-size: 10px;
 }}
+/* 状态色：只给需要区分的语义用，普通 chip 保持蓝色。 */
+QLabel#chip[state="ok"] {{ background-color: #16301f; color: #8dc153; border-color: #2f5b34; }}
+QLabel#chip[state="warn"] {{ background-color: #33270f; color: {GOLD}; border-color: #5a4520; }}
+QLabel#chip[state="bad"] {{ background-color: #3a1d1d; color: #e06c75; border-color: #6a3030; }}
+QLabel#chip[state="muted"] {{ background-color: #1d2a36; color: {MUTED}; border-color: #2c4a63; }}
 QLabel#gameName {{ color: {TEXT_BRIGHT}; font-size: 15px; font-weight: 600; }}
 /* 游戏卡片：收起态就是封面 + 名字，整条标题可点 */
 QFrame#gameCardHeader {{ border-radius: 10px; }}

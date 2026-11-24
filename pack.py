@@ -26,7 +26,7 @@ WIN_FILES = [
     "config.json",
     "README.md",
 ]
-WIN_TREES = ["_internal", "plugins"]
+WIN_TREES = ["_internal", "plugins", "cloudsave"]
 LINUX_FILES = [
     "steam-boost-chain-core",
     "steam-boost-chain",
@@ -47,6 +47,10 @@ with zipfile.ZipFile(os.path.join(DIST, "SteamBoostChain-win64.zip"), "w", zipfi
             for name in files:
                 path = os.path.join(folder, name)
                 rel = os.path.relpath(path, WIN)
+                # cloudsave/data 是装好之后才有的运行时数据（配置、待上传、
+                # 本地备份），不能跟着安装包发出去。
+                if rel.startswith("cloudsave" + os.sep + "data"):
+                    continue
                 z.write(path, os.path.join("SteamBoostChain-win64", rel))
 
 LINUX_TREES = ["plugins"]

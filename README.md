@@ -41,7 +41,7 @@ plugins/                插件目录，一个 JSON = 一款游戏 / 一个插件
 covers/                 可选：放 <插件 id>.jpg 作游戏卡片封面（16:9）
 dns-split/              分路解析生成的文件（生成的 toml、名单、转发规则、日志）
 windivert/              链式热点的流量接管驱动（WinDivert.dll + WinDivert64.sys，按需下载）
-cloudsave/              云存档+ 缓存的 Ludonimbus 安装包（按需下载）
+cloudsave/              云存档+ 的引擎（bin/ludonimbus-bridge.exe、ludonimbus-run.exe）与数据（data/）
 install-steamos.sh      SteamOS 安装脚本
 ```
 
@@ -342,32 +342,49 @@ AI 生成的插件会在文件里留一个标记（`settings.ai`，记录用的�
 - 热点必须由 Windows 的「移动热点」提供（ICS 网段 `192.168.137.0/24`）；自定义 DHCP/NAT 的第三方热点工具不在支持范围。
 - 目前只在 Windows 上提供；SteamOS 侧建议直接用 `nftables` 的 TPROXY。
 
-## 云存档+（Ludonimbus）
+## 云存档+（Ludonimbus 引擎）
 
 ![云存档+](assets/screenshots/cloudsave.png)
 
-侧栏「插件 → 云存档+」把开源的 [Ludonimbus](https://github.com/Shupian0510/Ludonimbus)（MIT）接进来。Steam 云存档只认 Steam 商店里的游戏，模拟器、民间移植版（Ship of Harkinian、OpenGOAL……）、Epic / GOG / PC Game Pass 上买的游戏，存档只在本机躺着——重装、换机、更新模拟器就可能没了。Ludonimbus 补上这块：**从 Steam 点「开始游戏」时先从你自己的云盘拉最新存档，退出后再传一份新版本，每一版都留档**。
+Steam 云存档只认 Steam 商店里的游戏，模拟器、民间移植版（Ship of Harkinian、OpenGOAL……）、Epic / GOG / PC Game Pass 上买的游戏，存档只在本机躺着——重装、换机、更新模拟器就可能没了。[Ludonimbus](https://github.com/Shupian0510/Ludonimbus)（MIT）补上这块：**从 Steam 点「开始游戏」时先从你自己的云盘拉最新存档，退出后再传一份新版本，每一版都留档**。
 
-它是独立的桌面应用（Tauri，托盘常驻），没有可被外部托管的服务，所以这里做的是集成而不是内嵌：
+**这里是源码级集成，不是装别人的应用**：它的 Rust 引擎源码收在 `third_party/ludonimbus/`（上游原样，一行没改），与本程序一起编译成两个可执行文件，随包发布：
+
+| 文件 | 作用 |
+|---|---|
+| `cloudsave/bin/ludonimbus-bridge.exe` | 我们加的 JSON 命令桥（`tools/ludonimbus-bridge/`），界面通过它读状态、加游戏、同步、回滚 |
+| `cloudsave/bin/ludonimbus-run.exe` | 上游的启动包装器，被写进 Steam 快捷方式：拉起游戏前拉存档，退出后传存档 |
+
+所以用户**不需要另外安装 Ludonimbus**，也不用管它的托盘和更新。数据目录用 `LUDONIMBUS_HOME` 固定到 `cloudsave/data`，跟本程序放在一起，拷走整个目录就是完整备份。
 
 | 本页能做的 | 说明 |
 |---|---|
-| 安装 / 更新 | 从 GitHub 拉最新 `Ludonimbus_x.y.z_x64-setup.exe`，走 NSIS 静默安装（装到当前用户，**不需要管理员权限**）；装好即用，装完自动识别版本 |
-| 启动 / 退出 | 「打开 Ludonimbus」等同于双击它（已在运行就把窗口叫到前面）；「退出」先请它自己退出，赖着不走再强制结束——它的窗口关掉只是收进托盘 |
-| 看托管了什么 | 直接读 `%APPDATA%\Ludonimbus\config.json` 与 `state.json`：托管游戏数、自动同步数、待上传、待处理冲突、每个游戏的最近同步时间 |
-| 云盘状态 | 显示当前连的是哪种云（Google Drive / WebDAV / S3 / 文件夹 / 百度网盘 / 夸克）与目标地址；换云要去 Ludonimbus 里改 |
-| 随程序启动 | 勾上后本程序启动时把它一并拉起（托盘常驻）。退出本程序**不会**关掉它——那是你自己的应用 |
+| 总览 | 托管游戏数、自动同步数、待上传、待处理冲突，以及当前云盘 |
+| 每款游戏 | 「同步」立即跑一次；「历史」看每一版并回滚（回滚前会把当前存档先存一份） |
+| 自动同步 | 行的「⋯」菜单里关掉后，这款游戏只在手动点「同步」时才动 |
+| Steam 接管 | 把快捷方式的启动命令改成 `ludonimbus-run`（名字、图标、游玩时长都不变）；被 Steam 改回去时能「修复」 |
+| 扫描添加 | Steam 非 Steam 快捷方式、Epic / GOG / Xbox 安装、RecompLauncher、模拟器存档 |
+| 云盘 | 文件夹（NAS / U 盘 / OneDrive 同步目录）、WebDAV、S3 兼容存储 |
 
-**第一次用**：点「下载并安装」→ 打开 Ludonimbus → 首次向导里连接云盘（WebDAV 填地址/账号/密码后先「测试连接」）→ 「添加游戏 → 扫描本机」勾选要托管的游戏 → 给游戏打开「Steam 自动同步」（或点「添加到 Steam」）。之后照常从 Steam 启动游戏就行。
+**第一次用**：先在「更换云盘」里连一个云盘（WebDAV / S3 会先测连接再保存）→ 「扫描本机」把游戏加进来 → 在游戏行的「⋯」里选「让 Steam 自动同步」。之后照常从 Steam 启动游戏即可。
 
-**为什么同步那一步不在本程序里做**：Ludonimbus 的自动同步靠替换 Steam 快捷方式的启动命令（改成 `ludonimbus-run`，原名、图标、游玩时长都不变），改的是 Steam 自己的 `shortcuts.vdf`。这一步涉及 Steam 账号目录与正在运行的 Steam 进程，交给它自己做更稳妥，我们只负责把状态摆出来。
+**为什么改的是 Steam 快捷方式**：只有从 Steam 启动才能拿到「启动前 / 退出后」这两个时机，而 Steam 的入口就是 `shortcuts.vdf` 里的启动命令。上游做这件事已经很成熟（保留原名、图标、原始命令，支持还原与修复），这里直接复用它的实现。
+
+**更新上游**：
+
+```bash
+tools/update-ludonimbus.sh          # 跟 main
+tools/update-ludonimbus.sh v0.6.0   # 跟某个 tag
+```
+
+脚本按路径整目录覆盖（`crates/`、`adapters/`、`app/src-tauri/`、`Cargo.toml` 等），我们的桥在 `tools/ludonimbus-bridge/` 不受影响，所以不会有合并冲突。只同步构建引擎需要的路径，website 与 Tauri 前端不进仓库。
 
 **已知限制**：
 
-- 只在 Windows 上可用（Ludonimbus 本身只支持 Windows 10/11 x64）。
-- 安装包尚未代码签名。本页直接下载安装不会触发 SmartScreen（下载的文件不带「来自 Internet」标记）；手动从网页下载的包可能要在「更多信息 → 仍要运行」里放行。
-- 装到非默认目录时，需要在插件设置里填 `installPath`（页面上的「打开数据目录」仍能定位它的配置）。
-- 本页只在打开时读配置，游戏列表最多显示 8 个，完整清单请到 Ludonimbus 里看。
+- 只在 Windows 上可用（引擎依赖 Windows 凭据管理器与原生对话框，上游本身也只支持 Windows 10/11 x64）。
+- 只接管**从 Steam 启动**的游戏。直接双击 exe 不触发同步，这种情况用页面上的「同步」手动补。
+- 界面里能连的云盘是文件夹 / WebDAV / S3。Google Drive、百度网盘、夸克需要浏览器 OAuth 或额外的 OpenList 服务，目前没搬进界面（引擎里有，后续可补）。
+- 第一次编译需要 Rust 工具链；发行包已经带好产物，最终用户不需要装 Rust。
 
 ## 分路解析（DNS 分流）
 
