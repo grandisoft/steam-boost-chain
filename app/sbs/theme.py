@@ -71,6 +71,10 @@ QLabel#pageSub {{ color: {MUTED}; font-size: 12px; }}
 QLabel#muted {{ color: {MUTED}; font-size: 11px; }}
 QLabel#hint {{ color: #9fb6c9; font-size: 11px; }}
 QLabel#mono {{ color: #9fb6c9; font-family: "Cascadia Mono", "Consolas", monospace; font-size: 11px; }}
+/* 状态圆点：默认灰，运行中变绿。页面用 setProperty("state", ...) 切换。 */
+QLabel#stateDot {{ color: #6d7883; font-size: 13px; }}
+QLabel#stateDot[state="on"] {{ color: #8dc153; }}
+QLabel#stateDot[state="warn"] {{ color: {GOLD}; }}
 
 QFrame#card {{ background-color: {CARD_SOFT}; border: 1px solid {BORDER}; border-radius: 10px; }}
 QFrame#card[expanded="true"] {{ border: 1px solid {ACCENT_DEEP}; }}

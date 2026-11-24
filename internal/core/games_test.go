@@ -302,8 +302,8 @@ func TestGamesPersistAndNormalize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 5 {
-		t.Fatalf("default config should seed 2 games + dns-split + quick-switch + chain-hotspot, got %d", len(cfg.Games))
+	if len(cfg.Games) != 6 {
+		t.Fatalf("default config should seed 2 games + dns-split + quick-switch + chain-hotspot + ludonimbus, got %d", len(cfg.Games))
 	}
 
 	games := cfg.GetGames()

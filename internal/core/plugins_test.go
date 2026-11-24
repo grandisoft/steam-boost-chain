@@ -14,8 +14,8 @@ func TestPluginsSeededOnFirstRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 5 {
-		t.Fatalf("want 5 built-in plugins (2 games + dns-split + quick-switch + chain-hotspot), got %d", len(cfg.Games))
+	if len(cfg.Games) != 6 {
+		t.Fatalf("want 6 built-in plugins (2 games + dns-split + quick-switch + chain-hotspot + ludonimbus), got %d", len(cfg.Games))
 	}
 	for _, id := range []string{"wuwa-global", "hsr-global", "dns-split"} {
 		path := filepath.Join(dir, "plugins", id+".json")
@@ -113,14 +113,14 @@ func TestBrokenPluginFileIgnored(t *testing.T) {
 	if err == nil {
 		t.Error("expected an error for the broken file")
 	}
-	if len(games) != 5 {
+	if len(games) != 6 {
 		t.Fatalf("healthy plugins should still load, got %d", len(games))
 	}
 	// 重新扫描时坏文件不该把好插件清空
 	if err := cfg.ReloadPlugins(); err != nil && len(cfg.Games) == 0 {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 5 {
+	if len(cfg.Games) != 6 {
 		t.Errorf("rescan dropped healthy plugins: %d", len(cfg.Games))
 	}
 }
@@ -456,5 +456,64 @@ func TestSteamAppIDSanitised(t *testing.T) {
 	got := cleanGames([]GameProfile{{ID: "x", Name: "X", SteamAppID: -9}})
 	if len(got) != 1 || got[0].SteamAppID != 0 {
 		t.Fatalf("negative SteamAppID not cleared: %+v", got)
+	}
+}
+
+// 老用户的插件目录是旧版本的产物：新版本加的功能插件（链式热点、云存档+）
+// 不在里面，升级后侧栏里就看不到。功能插件缺文件要自动补回；游戏插件是数据，
+// 用户删掉就是不想加速它，不能补。
+func TestMissingBuiltinsSeededOnUpgrade(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := LoadConfig(filepath.Join(dir, "config.json")); err != nil {
+		t.Fatal(err)
+	}
+	pluginsDir := filepath.Join(dir, "plugins")
+	for _, id := range []string{"chain-hotspot", "ludonimbus", "wuwa-global"} {
+		if err := os.Remove(filepath.Join(pluginsDir, id+".json")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cfg, err := LoadConfig(filepath.Join(dir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"chain-hotspot", "ludonimbus"} {
+		if _, err := os.Stat(filepath.Join(pluginsDir, id+".json")); err != nil {
+			t.Errorf("%s 应该在加载时被补回: %v", id, err)
+		}
+		found := false
+		for _, g := range cfg.Games {
+			if g.ID == id {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s 补回后没有进入插件清单", id)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(pluginsDir, "wuwa-global.json")); err == nil {
+		t.Error("游戏插件被删掉后不该补回，那是用户的选择")
+	}
+}
+
+// 云存档+ 的默认设置：安装路径自动探测，不随程序启动。
+func TestCloudSavePluginDefaults(t *testing.T) {
+	p := DefaultCloudSavePlugin()
+	if p.Kind != CloudSaveKind || p.ID != CloudSavePluginID {
+		t.Fatalf("kind/id 不对: %+v", p)
+	}
+	var s struct {
+		InstallPath string `json:"installPath"`
+		AutoStart   bool   `json:"autoStart"`
+	}
+	if err := json.Unmarshal(p.Settings, &s); err != nil {
+		t.Fatal(err)
+	}
+	if s.InstallPath != "" || s.AutoStart {
+		t.Errorf("默认设置应为空路径 + 不自动启动，实际 %+v", s)
+	}
+	if len(p.Features) != 0 {
+		t.Error("云存档+ 不参与域名路由，features 应为空")
 	}
 }

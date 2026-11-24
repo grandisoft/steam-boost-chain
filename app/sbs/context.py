@@ -13,7 +13,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
-from . import autostart, coreapi, paths, steamops, sysproxy, utils
+from . import autostart, coreapi, ludonimbus, paths, steamops, sysproxy, utils
 from .dns_split import DnsSplit
 
 
@@ -78,6 +78,7 @@ class AppContext(QObject):
         self.steam_pre_existing = steamops.is_running()
         self.stateChanged.emit()
         self._autostart_dns()
+        self._autostart_cloudsave()
         return True
 
     def _autostart_dns(self) -> None:
@@ -91,6 +92,17 @@ class AppContext(QObject):
         except Exception as exc:  # noqa: BLE001
             utils.log().warning("分路解析自启失败: %s", exc)
             self.toast.emit(f"分路解析未能自动启动：{exc}", True)
+
+    def _autostart_cloudsave(self) -> None:
+        """云存档+ 勾了「随程序启动」就把 Ludonimbus 拉起来。
+
+        它有自己的托盘和生命周期，本程序退出时不去关它——那是用户的应用。
+        """
+        try:
+            if ludonimbus.autostart(self.config):
+                utils.log().info("已按设置启动 Ludonimbus")
+        except Exception as exc:  # noqa: BLE001
+            utils.log().warning("云存档自启失败: %s", exc)
 
     def shutdown(self) -> None:
         try:

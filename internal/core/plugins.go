@@ -164,6 +164,39 @@ func SavePlugin(baseDir string, g GameProfile) error {
 	return writePluginFile(filepath.Join(dir, name), g)
 }
 
+// seedMissingBuiltins 把插件目录里缺失的**非游戏**内置插件补回去。
+//
+// 插件文件是运行时的唯一真相，老用户升级上来时目录里只有他当初那份清单，
+// 新版本加的功能（链式热点、云存档+）根本不会出现。所以每类功能插件缺文件
+// 就补一份；不想用请在界面上关开关——删掉文件下次启动会被补回。
+func seedMissingBuiltins(baseDir string) {
+	if baseDir == "" {
+		return
+	}
+	dir := PluginsDir(baseDir)
+	var missing []GameProfile
+	for _, def := range DefaultPlugins() {
+		// 游戏插件是数据，用户删了就是不想加速这款游戏，别补。内置游戏的 kind
+		// 字段本来就是空的（cleanGames 才补成 "game"），这里必须一起判断。
+		if kind := strings.ToLower(strings.TrimSpace(def.Kind)); kind == "" || kind == GameKindGame {
+			continue
+		}
+		name, ok := pluginFileName(def.ID)
+		if !ok {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			missing = append(missing, def)
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	if err := SeedPlugins(baseDir, missing); err != nil {
+		log.Printf("plugins: 补写内置插件失败: %v", err)
+	}
+}
+
 // builtinCatalog 把内置清单按 id 建索引，供插件文件升级时对照。
 func builtinCatalog() map[string]GameProfile {
 	defs := DefaultPlugins()
@@ -302,6 +335,7 @@ func (c *Config) attachPlugins() {
 		}
 		return
 	}
+	seedMissingBuiltins(c.BaseDir)
 	games, err := LoadPlugins(c.BaseDir)
 	if err != nil {
 		log.Printf("plugins: %v", err)
@@ -324,6 +358,7 @@ func (c *Config) attachPlugins() {
 
 // ReloadPlugins 重新扫描插件目录（界面上的「重新扫描」按钮走后端这里）。
 func (c *Config) ReloadPlugins() error {
+	seedMissingBuiltins(c.BaseDir)
 	games, err := LoadPlugins(c.BaseDir)
 	if err != nil && len(games) == 0 {
 		return err

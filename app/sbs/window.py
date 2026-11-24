@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from . import icons, paths, plugin_kinds, theme, utils
 from .context import AppContext
 from .pages_about import AboutPage
+from .pages_cloudsave import CloudSavePage
 from .pages_config import RulesPage, SettingsPage
 from .pages_dns import DnsSplitPage
 from .pages_hotspot import HotspotPage
@@ -228,6 +229,10 @@ class MainWindow(QMainWindow):
             plugin = next((p for p in self.ctx.config.get("games") or []
                            if p.get("kind") == kind), {"id": "chain-hotspot", "kind": kind})
             page = HotspotPage(self.ctx, plugin)
+        elif kind == plugin_kinds.CLOUDSYNC:
+            plugin = next((p for p in self.ctx.config.get("games") or []
+                           if p.get("kind") == kind), {"id": "ludonimbus", "kind": kind})
+            page = CloudSavePage(self.ctx, plugin)
         else:
             page = PluginsPage(self.ctx, kind=kind)
         page.setObjectName("pluginPage")

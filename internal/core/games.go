@@ -309,13 +309,39 @@ func DefaultHotspotPlugin() GameProfile {
 	}
 }
 
+// CloudSaveKind 是「云存档+」的类型：它不碰网络流量，而是在本机管一个
+// Ludonimbus 实例——非 Steam 游戏 / 模拟器 / 民间移植版的存档，启动前从
+// 自己的云盘拉下来、退出后传上去。页面在 app/sbs/pages_cloudsave.py。
+const CloudSaveKind = "cloudsave"
+
+// CloudSavePluginID 是内置云存档插件的 id。
+const CloudSavePluginID = "ludonimbus"
+
+// DefaultCloudSavePlugin 是内置的「云存档+」插件。
+//
+// installPath 留空表示自动探测（注册表 + 常见安装目录）；autoStart 勾上时
+// 启动本程序会顺带把 Ludonimbus 拉起来常驻托盘。
+func DefaultCloudSavePlugin() GameProfile {
+	return GameProfile{
+		ID:      CloudSavePluginID,
+		Kind:    CloudSaveKind,
+		Name:    "云存档+",
+		Enabled: true,
+		Note:    "把非 Steam 游戏、模拟器、民间移植版的存档同步到你自己的云盘：启动前拉取、退出后上传，每个版本都留档。",
+		Settings: json.RawMessage(
+			`{"installPath":"","autoStart":false}`),
+		Features: []GameFeature{},
+	}
+}
+
 // DefaultPlugins is everything that ships in plugins/: games first, then the
 // other plugin kinds, so the sidebar can group them by kind.
 func DefaultPlugins() []GameProfile {
 	out := DefaultGames()
 	out = append(out, DefaultDNSPlugins()...)
 	out = append(out, DefaultSwitcherPlugin())
-	return append(out, DefaultHotspotPlugin())
+	out = append(out, DefaultHotspotPlugin())
+	return append(out, DefaultCloudSavePlugin())
 }
 
 // cleanGames trims and de-duplicates host lists so hand-edited configs stay

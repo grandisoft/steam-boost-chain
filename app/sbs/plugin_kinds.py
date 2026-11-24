@@ -13,6 +13,7 @@ GAME = "game"
 DNS = "dns"
 SWITCHER = "switcher"
 HOTSPOT = "hotspot"
+CLOUDSYNC = "cloudsave"
 DEFAULT_ICON = "◆"
 
 KINDS: dict[str, dict[str, str]] = {
@@ -45,6 +46,14 @@ KINDS: dict[str, dict[str, str]] = {
         "note": (
             "按域名把查询分给两套解析器：国内域名走国内 DoH，分路清单里的域名走"
             "远端 DoH（可经上游代理）。两个 dnscrypt-proxy 实例都由这里生成配置并托管。"),
+    },
+    CLOUDSYNC: {
+        "title": "云存档+",
+        "icon": "☁",
+        "note": (
+            "集成开源云存档工具 Ludonimbus：非 Steam 游戏、模拟器、民间移植版的存档，"
+            "启动前从你自己的云盘拉取、退出后上传，每个版本都留档。本页负责安装、"
+            "启停，以及把「托管了哪些游戏、最近同步到哪」摆出来。"),
     },
 }
 
