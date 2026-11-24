@@ -304,9 +304,10 @@ func (p *Proxy) Start() error {
 }
 
 func (p *Proxy) Shutdown(ctx context.Context) {
-	// 热点要先关：它挂着 WinDivert 句柄和监听端口。
+	// 热点接管要先撤：它挂着 WinDivert 句柄和监听端口。系统热点本身不管，
+	// 关掉程序不该把用户的设备踢下线。
 	if p.hotspot != nil {
-		_ = p.hotspot.Stop()
+		_ = p.hotspot.Detach()
 	}
 	if p.control != nil {
 		_ = p.control.Shutdown(ctx)

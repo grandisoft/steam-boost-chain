@@ -12,15 +12,18 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 )
 
-// 链式热点：用无线网卡开一个 Wi-Fi 热点，把热点客户端的流量接到本程序。
+// 链式热点：给 Windows「移动热点」当上游，把热点客户端的流量接到本程序。
 //
-// 客户端不读系统代理设置，所以必须在 IP 层把连接"抢"过来。这一步由平台后端
+// 热点本身不归本程序管——SSID、密码、开关都在系统「设置 → 移动热点」里，
+// 关掉程序也不影响热点继续工作。本程序只做一件事：发现系统热点已经开起来
+// （网关网段 192.168.137.0/24），把这块网卡上的新连接接到自己身上。
+//
+// 客户端不读系统代理，所以必须在 IP 层把连接"抢"过来。这一步由平台后端
 // 完成（Windows 用 WinDivert 做用户态 NAT）：它把每个新连接的目标改写成
 // gateway:listenPort，并在这里把原始目标记进 NAT 表。于是本文件只需要关心
 // ——这条连接原本要去哪、该走代理还是直连——然后把两个方向对接起来。
@@ -39,15 +42,26 @@ const (
 	HotspotModeSplit  = "split"  // 走规则引擎
 
 	natIdleTimeout = 5 * time.Minute
+
+	// systemPollInterval 是"系统热点还在不在"的检查间隔。查网卡是纯 Go 的
+	// 内存操作，几乎不花钱，所以可以查得勤一点：用户在系统设置里关掉热点后，
+	// 接管能在 5 秒内自己收摊，而不是留着一个连不上任何设备的监听器。
+	systemPollInterval = 5 * time.Second
 )
 
+// errSystemHotspotOff 是"热点根本没开"时的提示。这是最常见的失败原因，
+// 文案要直接告诉用户去哪开，而不是丢一句网关没找到。
+var errSystemHotspotOff = errors.New(
+	"系统「移动热点」没有开启：请先到 设置 → 网络和 Internet → 移动热点 打开它，" +
+		"再回到这里点「开始接管」")
+
 // HotspotSettings 存在插件文件的 settings 里，由界面读写。
+//
+// 没有 SSID / 密码：那是系统热点的配置，Windows 没给第三方程序改的口子，
+// 与其让用户在插件里填一份改了不生效的值，不如把入口指向系统设置。
 type HotspotSettings struct {
-	Mode      string `json:"mode"`              // global | split
-	SSID      string `json:"ssid"`              // 热点名
-	Password  string `json:"password"`          // 至少 8 位，WPA2 要求
-	Adapter   string `json:"adapter,omitempty"` // 无线网卡描述，空 = 自动挑一个
-	AutoStart bool   `json:"autoStart"`         // 核心启动时自动开
+	Mode      string `json:"mode"`      // global | split
+	AutoStart bool   `json:"autoStart"` // 核心启动时若系统热点已开，自动接管
 }
 
 // Normalize 补齐默认值并纠正非法组合，保证从插件文件读到的设置总能用。
@@ -55,35 +69,32 @@ func (s HotspotSettings) Normalize() HotspotSettings {
 	if s.Mode != HotspotModeGlobal && s.Mode != HotspotModeSplit {
 		s.Mode = HotspotModeSplit
 	}
-	if strings.TrimSpace(s.SSID) == "" {
-		s.SSID = "ChainHotspot"
-	}
-	if len(s.Password) < 8 {
-		s.Password = "chainhotspot"
-	}
 	return s
 }
 
 // HotspotState 是给界面看的运行状态。
 type HotspotState struct {
-	Running     bool   `json:"running"`
-	Mode        string `json:"mode"`
-	SSID        string `json:"ssid"`
-	Adapter     string `json:"adapter"`
-	Gateway     string `json:"gateway"`
-	Clients     int    `json:"clients"`
-	Connections int64  `json:"connections"`
-	BytesUp     int64  `json:"bytesUp"`
-	BytesDown   int64  `json:"bytesDown"`
-	// Busy / Phase 表示正在开关热点的中间态（starting / stopping）。WinRT 起
-	// 热点要好几秒，接口改成后台执行，界面靠轮询看进度。
+	// Running 表示"正在接管"：系统热点开着，且本程序已经接住了它的流量。
+	Running bool   `json:"running"`
+	Mode    string `json:"mode"`
+	Adapter string `json:"adapter"`
+	Gateway string `json:"gateway"`
+	Clients int    `json:"clients"`
+	// SystemHotspot 表示系统「移动热点」自己是不是开着。热点归系统管，
+	// 界面的主按钮要按这个值决定是"去开启热点"还是"开始接管"。
+	SystemHotspot bool  `json:"systemHotspot"`
+	Connections   int64 `json:"connections"`
+	BytesUp       int64 `json:"bytesUp"`
+	BytesDown     int64 `json:"bytesDown"`
+	// Busy / Phase 表示正在接管或撤销接管的中间态（attaching / detaching）。
+	// 装防火墙规则 + 开驱动要几秒，接口改成后台执行，界面靠轮询看进度。
 	Busy  bool   `json:"busy"`
 	Phase string `json:"phase"`
 	// Error 是最近一次失败原因；空表示正常。
 	Error string `json:"error"`
-	// Note 是给用户看的补充说明（例如"驱动未安装，已退化为仅监听"）。
+	// Note 是给用户看的补充说明（例如"驱动没装，已退化为仅监听"）。
 	Note string `json:"note"`
-	// Supported 表示当前平台/网卡能不能开热点。
+	// Supported 表示当前平台能不能做接管。
 	Supported bool `json:"supported"`
 }
 
@@ -95,13 +106,16 @@ type Hotspot struct {
 	mu       sync.RWMutex
 	settings HotspotSettings
 	state    HotspotState
-	busy     bool // 正在开或关，避免重复点按钮叠出两个热点
+	busy     bool // 正在接管或撤销，避免重复点按钮叠出两套监听
 
 	ln       net.Listener
 	nat      *natTable
 	redirect redirector
 	cancel   context.CancelFunc
 	wg       sync.WaitGroup
+
+	// pollInterval 覆盖 systemPollInterval，测试里调小以免等 5 秒。
+	pollInterval time.Duration
 
 	conns atomic.Int64
 	up    atomic.Int64
@@ -119,7 +133,7 @@ func (h *Hotspot) Settings() HotspotSettings {
 	return h.settings
 }
 
-// Configure 更新设置。运行中只允许改模式（改 SSID/密码要重启热点）。
+// Configure 更新设置。运行中只允许改模式（每条新连接都会重读一次）。
 func (h *Hotspot) Configure(s HotspotSettings) HotspotSettings {
 	s = s.Normalize()
 	h.mu.Lock()
@@ -129,12 +143,24 @@ func (h *Hotspot) Configure(s HotspotSettings) HotspotSettings {
 	return s
 }
 
-// State 汇总一次快照。客户端数是问后端要的，可能为 0（后端不支持统计）。
+// State 汇总一次快照。
 func (h *Hotspot) State() HotspotState {
 	h.mu.RLock()
 	st := h.state
 	red := h.redirect
 	h.mu.RUnlock()
+
+	// 系统热点状态是"外部事实"，每次现查：用户可能刚在系统设置里关掉它。
+	info, on := h.backend.SystemActive()
+	st.Supported = h.backend.Supported()
+	st.SystemHotspot = on
+	if st.Running {
+		st.Adapter = info.Adapter
+		if st.Gateway == "" && on {
+			st.Gateway = info.Gateway.String()
+		}
+	}
+
 	st.Connections = h.conns.Load()
 	st.BytesUp = h.up.Load()
 	st.BytesDown = h.down.Load()
@@ -144,8 +170,11 @@ func (h *Hotspot) State() HotspotState {
 	return st
 }
 
-// Start 打开热点并开始接管流量。
-func (h *Hotspot) Start() error {
+// Attach 在已经开着的系统热点上接管流量。
+//
+// 热点不在这一步开启：没开就直接失败，让用户去系统设置里开。程序开的
+// 热点会随程序退出而消失，用户手机上会莫名其妙断网；由系统托管就没这问题。
+func (h *Hotspot) Attach() error {
 	h.mu.Lock()
 	if h.state.Running {
 		h.mu.Unlock()
@@ -156,74 +185,85 @@ func (h *Hotspot) Start() error {
 	h.state.Note = ""
 	h.mu.Unlock()
 
-	be := h.backend
-	info, err := be.Prepare(s.Adapter)
-	if err != nil {
-		h.fail(err)
-		return err
+	info, ok := h.backend.SystemActive()
+	if !ok {
+		h.fail(errSystemHotspotOff)
+		return errSystemHotspotOff
 	}
 
-	if err := be.Enable(s.SSID, s.Password); err != nil {
-		h.fail(err)
-		return err
-	}
-	gateway, err := be.Gateway()
-	if err != nil {
-		_ = be.Disable()
-		h.fail(err)
-		return err
-	}
-
-	addr := net.JoinHostPort(gateway.String(), fmt.Sprint(HotspotListenPort))
+	addr := net.JoinHostPort(info.Gateway.String(), fmt.Sprint(HotspotListenPort))
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		_ = be.Disable()
 		h.fail(fmt.Errorf("监听 %s 失败：%w（端口可能被占用）", addr, err))
 		return err
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	h.mu.Lock()
+	prev := h.state
 	h.settings = s
 	h.ln = ln
 	h.cancel = cancel
 	h.state = HotspotState{
-		Running:   true,
-		Mode:      s.Mode,
-		SSID:      s.SSID,
-		Adapter:   info.Adapter,
-		Gateway:   gateway.String(),
-		Supported: true,
+		Running:       true,
+		Mode:          s.Mode,
+		Adapter:       info.Adapter,
+		Gateway:       info.Gateway.String(),
+		SystemHotspot: true,
+		Supported:     h.backend.Supported(),
+		// 保留中间态：驱动还没装好，界面不该在这几秒里把按钮放回去。
+		Busy:  prev.Busy,
+		Phase: prev.Phase,
 	}
 	h.mu.Unlock()
 
-	h.wg.Add(1)
+	h.wg.Add(3)
 	go h.serve(ctx, ln)
-	h.wg.Add(1)
 	go h.reapNAT(ctx)
+	go h.watchSystem(ctx)
 
-	red, rerr := be.StartRedirect(h.nat, gateway, HotspotListenPort)
+	red, rerr := h.backend.Attach(h.nat, info, HotspotListenPort)
 	if rerr != nil {
-		// 热点已经开起来了，但流量没接管：如实告诉用户，别让他以为设备能上网。
+		// 监听起来了但流量没接管：如实告诉用户，别让他以为设备能上网。
 		h.mu.Lock()
-		h.state.Note = "热点已开启，但流量接管失败：" + rerr.Error() +
-			"（装好驱动后关闭再开启一次热点即可）"
+		h.state.Note = "已经盯住热点网关，但流量接管失败：" + rerr.Error() +
+			"（装好驱动后点一次「停止接管」再点「开始接管」即可）"
 		h.mu.Unlock()
 	} else {
 		h.mu.Lock()
-		h.redirect = red
+		if h.state.Running {
+			h.redirect = red
+		} else {
+			// 装驱动的这几秒里用户已经点了「停止接管」：句柄不能挂上去，
+			// 否则 teardown 早就跑完了，这个句柄没人关。
+			_ = red.Close()
+		}
 		h.mu.Unlock()
 	}
 	return nil
 }
 
-// Stop 关闭热点、停止接管并恢复网卡状态。
-func (h *Hotspot) Stop() error {
+// Detach 撤销接管。系统热点不受影响——它本来就不是本程序开的。
+func (h *Hotspot) Detach() error {
 	h.mu.Lock()
 	wasRunning := h.state.Running
+	h.mu.Unlock()
+	if !wasRunning {
+		return nil
+	}
+	h.teardown()
+	h.wg.Wait()
+	h.nat.reset()
+	return nil
+}
+
+// teardown 释放监听、接管与 NAT 表。不发 wg.Wait：watchSystem 自己也要走
+// 这条路径，在那里等 wg 会等自己，直接死锁。
+func (h *Hotspot) teardown() {
+	h.mu.Lock()
 	red := h.redirect
-	cancel := h.cancel
 	ln := h.ln
+	cancel := h.cancel
 	h.redirect = nil
 	h.cancel = nil
 	h.ln = nil
@@ -240,30 +280,24 @@ func (h *Hotspot) Stop() error {
 	if ln != nil {
 		_ = ln.Close()
 	}
-	h.wg.Wait()
-	h.nat.reset()
-	if wasRunning {
-		return h.backend.Disable()
-	}
-	return nil
 }
 
-// StartAsync 在后台开热点。WinRT 起热点 + 装防火墙规则 + 开驱动要好几秒，
-// 同步做会让界面的 HTTP 请求先超时，用户看到"失败"但其实正在开。
-func (h *Hotspot) StartAsync() bool {
+// AttachAsync 在后台接管。装防火墙规则 + 开驱动要几秒，同步做会让界面的
+// HTTP 请求先超时，用户看到"失败"但其实正在接管。
+func (h *Hotspot) AttachAsync() bool {
 	h.mu.Lock()
 	if h.busy || h.state.Running {
 		h.mu.Unlock()
 		return false
 	}
 	h.busy = true
-	h.state.Busy, h.state.Phase = true, "starting"
+	h.state.Busy, h.state.Phase = true, "attaching"
 	h.state.Error = ""
 	h.state.Note = ""
 	h.mu.Unlock()
 
 	go func() {
-		err := h.Start()
+		err := h.Attach()
 		h.mu.Lock()
 		h.busy = false
 		h.state.Busy, h.state.Phase = false, ""
@@ -275,19 +309,19 @@ func (h *Hotspot) StartAsync() bool {
 	return true
 }
 
-// StopAsync 在后台关热点：关 WinRT 热点同样要起一次 PowerShell。
-func (h *Hotspot) StopAsync() bool {
+// DetachAsync 在后台撤销接管。
+func (h *Hotspot) DetachAsync() bool {
 	h.mu.Lock()
 	if h.busy || !h.state.Running {
 		h.mu.Unlock()
 		return false
 	}
 	h.busy = true
-	h.state.Busy, h.state.Phase = true, "stopping"
+	h.state.Busy, h.state.Phase = true, "detaching"
 	h.mu.Unlock()
 
 	go func() {
-		_ = h.Stop()
+		_ = h.Detach()
 		h.mu.Lock()
 		h.busy = false
 		h.state.Busy, h.state.Phase = false, ""
@@ -458,6 +492,35 @@ func (h *Hotspot) reapNAT(ctx context.Context) {
 	}
 }
 
+// watchSystem 盯着系统热点。用户在系统设置里把它关掉时，这里主动收摊：
+// 留着一个只监听 192.168.137.1 的端口没有意义，界面还会一直显示"接管中"。
+func (h *Hotspot) watchSystem(ctx context.Context) {
+	defer h.wg.Done()
+	interval := h.pollInterval
+	if interval <= 0 {
+		interval = systemPollInterval
+	}
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if _, ok := h.backend.SystemActive(); ok {
+				continue
+			}
+			h.teardown()
+			h.mu.Lock()
+			if h.state.Error == "" {
+				h.state.Note = "系统「移动热点」已关闭，接管已停止。重新打开热点后点一次「开始接管」即可。"
+			}
+			h.mu.Unlock()
+			return
+		}
+	}
+}
+
 // ---- NAT 表 ----
 
 type natKey struct {
@@ -538,7 +601,7 @@ const HotspotPluginID = "chain-hotspot"
 func DivertDir(baseDir string) string { return filepath.Join(baseDir, "windivert") }
 
 // divertReady 判断驱动文件是否齐全。缺文件时界面提示先下载，而不是等用户
-// 点了「开启」再看一句 WinDivertOpen 失败。
+// 点了「开始接管」再看一句 WinDivertOpen 失败。
 func divertReady(baseDir string) bool {
 	dir := DivertDir(baseDir)
 	for _, name := range []string{"WinDivert.dll", "WinDivert64.sys"} {
@@ -550,13 +613,12 @@ func divertReady(baseDir string) bool {
 }
 
 type hotspotRequest struct {
-	Action    *string `json:"action"` // start | stop
+	Action    *string `json:"action"` // attach | detach（start / stop 是同义旧名）
 	Mode      *string `json:"mode"`
-	Adapter   *string `json:"adapter"`
 	AutoStart *bool   `json:"autoStart"`
 }
 
-// HandleHotspot 是控制接口的 /api/hotspot：GET 取状态，POST 改设置或启停。
+// HandleHotspot 是控制接口的 /api/hotspot：GET 取状态，POST 改设置或接管/撤销。
 func (h *Hotspot) HandleHotspot(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -571,9 +633,6 @@ func (h *Hotspot) HandleHotspot(w http.ResponseWriter, r *http.Request) {
 		if req.Mode != nil {
 			s.Mode = *req.Mode
 		}
-		if req.Adapter != nil {
-			s.Adapter = *req.Adapter
-		}
 		if req.AutoStart != nil {
 			s.AutoStart = *req.AutoStart
 		}
@@ -581,12 +640,13 @@ func (h *Hotspot) HandleHotspot(w http.ResponseWriter, r *http.Request) {
 
 		if req.Action != nil {
 			switch *req.Action {
-			case "start":
-				h.StartAsync()
-			case "stop":
-				h.StopAsync()
+			case "attach", "start":
+				h.AttachAsync()
+			case "detach", "stop":
+				h.DetachAsync()
 			default:
-				writeJSON(w, map[string]interface{}{"ok": false, "error": "action 只能是 start 或 stop"})
+				writeJSON(w, map[string]interface{}{
+					"ok": false, "error": "action 只能是 attach 或 detach"})
 				return
 			}
 		}
@@ -632,7 +692,8 @@ func (h *Hotspot) settingsFromPlugin() (HotspotSettings, bool) {
 // AutoStartHotspot 是给 main 用的入口：失败只记录，不影响核心启动。
 func (p *Proxy) AutoStartHotspot() error { return p.hotspot.AutoStart() }
 
-// AutoStart 在核心启动时按插件配置决定要不要直接把热点开起来。
+// AutoStart 在核心启动时按插件配置决定要不要直接把接管拉起来。
+// 系统热点没开时静默跳过——开机自启时用户往往还没开热点，报错只是噪音。
 func (h *Hotspot) AutoStart() error {
 	s, ok := h.settingsFromPlugin()
 	if !ok {
@@ -642,5 +703,8 @@ func (h *Hotspot) AutoStart() error {
 	if !s.AutoStart {
 		return nil
 	}
-	return h.Start()
+	if _, on := h.backend.SystemActive(); !on {
+		return nil
+	}
+	return h.Attach()
 }

@@ -74,11 +74,30 @@ class Badge(QLabel):
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
 
+def set_state(widget: QWidget, state: str) -> None:
+    """给动态属性 state 赋值并重新求值样式表。
+
+    Qt 只在 polish 时读一次属性选择器，直接 setProperty 不会重绘——必须先
+    unpolish 再 polish，否则状态色永远停在初始值。
+    """
+    if widget.property("state") == state:
+        return
+    widget.setProperty("state", state)
+    style = widget.style()
+    if style is not None:
+        style.unpolish(widget)
+        style.polish(widget)
+
+
 class Chip(QLabel):
     def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
         super().__init__(text, parent)
         self.setObjectName("chip")
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+
+    def setState(self, state: str) -> None:
+        """state 取 ok / warn / bad / muted，空串恢复默认蓝。"""
+        set_state(self, state)
 
 
 class Divider(QFrame):

@@ -2,24 +2,24 @@ package core
 
 import "net"
 
-// hotspotBackend 是平台相关的那一半：开热点、拿到网关地址、把热点网段的
-// TCP 流量重定向到本程序。跨平台的调度逻辑在 hotspot.go 里。
+// hotspotBackend 是平台相关的那一半：找到系统热点、把热点网段的 TCP 流量
+// 重定向到本程序。跨平台的调度逻辑在 hotspot.go 里。
+//
+// 开热点不在这里：SSID、密码、开关都归系统「移动热点」，本程序只当上游。
+// 这样关掉程序不会把用户的设备踢下线，也省掉一堆和 WinRT/DHCP 搏斗的代码。
 type hotspotBackend interface {
-	// Prepare 检查平台能力并选定无线网卡。失败时返回的错误会直接显示给用户。
-	Prepare(adapter string) (hotspotNetInfo, error)
-	// Enable 打开热点（SSID / 密码）。
-	Enable(ssid, password string) error
-	// Disable 关闭热点并恢复网卡。
-	Disable() error
-	// Gateway 返回热点网关地址（客户端看到的默认网关，也就是本机在热点网段上的 IP）。
-	Gateway() (net.IP, error)
-	// StartRedirect 把网关上收到的 TCP 连接导向 listenPort。
-	StartRedirect(nat *natTable, gateway net.IP, listenPort int) (redirector, error)
+	// SystemActive 报告系统热点是否已开启；开着就顺手把网关和网卡名带出来。
+	// 这是纯本地查询，界面每 4 秒轮询一次会调它，必须够快。
+	SystemActive() (hotspotNetInfo, bool)
+	// Attach 在热点网卡上装过滤规则，把流量导向 listenPort。
+	Attach(nat *natTable, info hotspotNetInfo, listenPort int) (redirector, error)
+	// Supported 表示当前平台有没有实现上面两件事。
+	Supported() bool
 }
 
 type hotspotNetInfo struct {
-	Adapter string // 网卡描述
-	Desc    string // 给界面看的补充信息（驱动名、能力等）
+	Adapter string // 网卡名
+	Gateway net.IP // 本机在热点网段上的地址，客户端看到的默认网关
 }
 
 // redirector 是"流量接管"句柄，Close 时卸载过滤规则。

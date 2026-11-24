@@ -288,23 +288,24 @@ func DefaultSwitcherPlugin() GameProfile {
 	}
 }
 
-// HotspotKind 是「链式热点」的类型：它不按域名匹配，而是把整块无线网卡上
-// 的流量接到本程序（见 hotspot.go）。features 留空，配置全在 settings 里。
+// HotspotKind 是「链式热点」的类型：它不按域名匹配，而是把系统「移动热点」
+// 网卡上的流量接到本程序（见 hotspot.go）。features 留空，配置全在 settings 里。
 const HotspotKind = "hotspot"
 
 // DefaultHotspotPlugin 是内置的链式热点插件。
 //
-// 默认分路模式：热点客户端先经过本程序，再按规则决定走上游还是直连。切成
-// global 就变成"全局热点"——所有流量一律进上游，不看规则。
+// 热点由 Windows 提供（设置 → 网络和 Internet → 移动热点），本程序只负责
+// 接管。默认分路模式：热点客户端先经过本程序，再按规则决定走上游还是直连。
+// 切成 global 就变成"全局热点"——所有流量一律进上游，不看规则。
 func DefaultHotspotPlugin() GameProfile {
 	return GameProfile{
 		ID:      HotspotPluginID,
 		Kind:    HotspotKind,
 		Name:    "链式热点",
 		Enabled: true,
-		Note:    "用无线网卡开热点，把连上来的设备流量接到本程序：分路模式按规则走，全局模式一律走上游。",
+		Note:    "接管 Windows「移动热点」的流量：分路模式按规则走，全局模式一律走上游。热点本身由系统托管，关掉程序不影响设备联网。",
 		Settings: json.RawMessage(
-			`{"mode":"split","adapter":"","autoStart":false}`),
+			`{"mode":"split","autoStart":false}`),
 		Features: []GameFeature{},
 	}
 }

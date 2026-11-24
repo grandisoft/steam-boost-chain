@@ -1,50 +1,57 @@
 package core
 
 import (
+	"errors"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
-// 这里用假后端验证状态机：真后端要 WinRT + WinDivert，跑不了单元测试。
+// 这里用假后端验证状态机：真后端要 ICS 热点 + WinDivert，跑不了单元测试。
 type fakeBackend struct {
-	mu      sync.Mutex
-	enabled bool
-	gate    chan struct{} // 非 nil 时 Enable 阻塞，用来观察 busy 中间态
+	mu        sync.Mutex
+	active    bool          // 系统「移动热点」是否开着
+	attached  bool          // 是否已装上重定向
+	gate      chan struct{} // 非 nil 时 Attach 阻塞，用来观察 busy 中间态
+	attachErr error
 }
 
-func (f *fakeBackend) Prepare(string) (hotspotNetInfo, error) {
-	return hotspotNetInfo{Adapter: "fake-wifi"}, nil
+func (f *fakeBackend) Supported() bool { return true }
+
+func (f *fakeBackend) SystemActive() (hotspotNetInfo, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.active {
+		return hotspotNetInfo{}, false
+	}
+	return hotspotNetInfo{Adapter: "fake-wifi", Gateway: net.IPv4(127, 0, 0, 1)}, true
 }
 
-func (f *fakeBackend) Enable(string, string) error {
+func (f *fakeBackend) Attach(*natTable, hotspotNetInfo, int) (redirector, error) {
 	if f.gate != nil {
 		<-f.gate
 	}
+	if f.attachErr != nil {
+		return nil, f.attachErr
+	}
 	f.mu.Lock()
-	f.enabled = true
+	f.attached = true
 	f.mu.Unlock()
-	return nil
-}
-
-func (f *fakeBackend) Disable() error {
-	f.mu.Lock()
-	f.enabled = false
-	f.mu.Unlock()
-	return nil
-}
-
-func (f *fakeBackend) Gateway() (net.IP, error) { return net.IPv4(127, 0, 0, 1), nil }
-
-func (f *fakeBackend) StartRedirect(*natTable, net.IP, int) (redirector, error) {
 	return fakeRedirector{}, nil
 }
 
-func (f *fakeBackend) isEnabled() bool {
+func (f *fakeBackend) setActive(on bool) {
+	f.mu.Lock()
+	f.active = on
+	f.mu.Unlock()
+}
+
+func (f *fakeBackend) isAttached() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.enabled
+	return f.attached
 }
 
 type fakeRedirector struct{}
@@ -52,7 +59,7 @@ type fakeRedirector struct{}
 func (fakeRedirector) Close() error { return nil }
 
 func newFakeHotspot(be hotspotBackend) *Hotspot {
-	return &Hotspot{backend: be, nat: newNATTable()}
+	return &Hotspot{backend: be, nat: newNATTable(), pollInterval: 20 * time.Millisecond}
 }
 
 // waitState 轮询到条件成立或超时，避免用固定 sleep 撑时长。
@@ -70,82 +77,115 @@ func waitState(t *testing.T, h *Hotspot, what string, ok func(HotspotState) bool
 	return HotspotState{}
 }
 
-func TestStartAsyncMarksBusyThenRunning(t *testing.T) {
-	be := &fakeBackend{gate: make(chan struct{})}
+func TestAttachAsyncMarksBusyThenRunning(t *testing.T) {
+	be := &fakeBackend{active: true, gate: make(chan struct{})}
 	h := newFakeHotspot(be)
-	t.Cleanup(func() { _ = h.Stop() })
+	t.Cleanup(func() { _ = h.Detach() })
 
-	if !h.StartAsync() {
-		t.Fatal("空闲状态下的首次启动应该被接受")
+	if !h.AttachAsync() {
+		t.Fatal("空闲状态下的首次接管应该被接受")
 	}
 	st := h.State()
-	if !st.Busy || st.Phase != "starting" {
-		t.Fatalf("启动中应报 busy/starting，实际 %+v", st)
+	if !st.Busy || st.Phase != "attaching" {
+		t.Fatalf("接管中应报 busy/attaching，实际 %+v", st)
 	}
-	if h.StartAsync() {
-		t.Fatal("busy 期间的重复启动应被拒绝，否则会开出两个热点")
+	if h.AttachAsync() {
+		t.Fatal("busy 期间的重复接管应被拒绝，否则会装两套重定向")
 	}
 
 	close(be.gate)
-	st = waitState(t, h, "等待热点启动", func(s HotspotState) bool { return s.Running && !s.Busy })
-	if !be.isEnabled() {
-		t.Fatal("后端应该已被 Enable")
+	st = waitState(t, h, "等待接管完成", func(s HotspotState) bool { return s.Running && !s.Busy })
+	if !be.isAttached() {
+		t.Fatal("后端应该已被 Attach")
 	}
 	if st.Gateway != "127.0.0.1" {
 		t.Fatalf("网关应回填后端返回值，实际 %q", st.Gateway)
 	}
+	if !st.SystemHotspot {
+		t.Fatal("系统热点开着时 state.systemHotspot 应为 true，界面靠它切换按钮文案")
+	}
 	if st.Phase != "" {
-		t.Fatalf("启动完成后 phase 应清空，实际 %q", st.Phase)
+		t.Fatalf("接管完成后 phase 应清空，实际 %q", st.Phase)
 	}
 }
 
-func TestStartFailureSurfacesError(t *testing.T) {
-	be := &failingBackend{}
+func TestAttachWithoutSystemHotspotFails(t *testing.T) {
+	be := &fakeBackend{active: false}
 	h := newFakeHotspot(be)
-	t.Cleanup(func() { _ = h.Stop() })
+	t.Cleanup(func() { _ = h.Detach() })
 
-	h.StartAsync()
+	h.AttachAsync()
 	st := waitState(t, h, "等待失败落地", func(s HotspotState) bool { return !s.Busy })
 	if st.Running {
-		t.Fatal("开了失败的热点不该显示运行中")
+		t.Fatal("系统热点没开时不该显示接管中")
 	}
-	if st.Error == "" {
-		t.Fatal("失败原因要带出来，界面靠它提示用户")
+	// 文案必须指向系统设置，这是最常见的失败原因。
+	if !strings.Contains(st.Error, "移动热点") {
+		t.Fatalf("失败原因要点明系统热点没开，实际 %q", st.Error)
+	}
+	if be.isAttached() {
+		t.Fatal("系统热点没开时不该装重定向")
 	}
 }
 
-func TestStopAsyncReleasesListenerAndNAT(t *testing.T) {
-	be := &fakeBackend{}
+func TestAttachBackendFailureKeepsListenerAndNotes(t *testing.T) {
+	be := &fakeBackend{active: true, attachErr: errors.New("WinDivertOpen 失败")}
+	h := newFakeHotspot(be)
+	t.Cleanup(func() { _ = h.Detach() })
+
+	h.AttachAsync()
+	st := waitState(t, h, "等待接管落地", func(s HotspotState) bool { return s.Running && !s.Busy })
+	if !strings.Contains(st.Note, "接管失败") {
+		t.Fatalf("驱动失败要如实提示，实际 note=%q", st.Note)
+	}
+	if st.Error != "" {
+		t.Fatalf("热点还在、只是没接管，不该报 error，实际 %q", st.Error)
+	}
+}
+
+func TestDetachReleasesListenerAndNAT(t *testing.T) {
+	be := &fakeBackend{active: true}
 	h := newFakeHotspot(be)
 	h.nat.put(net.IPv4(127, 0, 0, 2), 12345, net.IPv4(1, 2, 3, 4), 443)
 
-	h.StartAsync()
-	waitState(t, h, "等待热点启动", func(s HotspotState) bool { return s.Running })
+	h.AttachAsync()
+	waitState(t, h, "等待接管完成", func(s HotspotState) bool { return s.Running })
 
-	if !h.StopAsync() {
-		t.Fatal("运行中的热点应该能被关闭")
+	if !h.DetachAsync() {
+		t.Fatal("接管中的热点应该能被撤销")
 	}
-	st := waitState(t, h, "等待热点关闭", func(s HotspotState) bool { return !s.Running && !s.Busy })
+	st := waitState(t, h, "等待撤销完成", func(s HotspotState) bool { return !s.Running && !s.Busy })
 	if st.Running {
-		t.Fatal("关闭后 running 应为 false")
-	}
-	if be.isEnabled() {
-		t.Fatal("关闭后应调后端的 Disable 恢复网卡")
+		t.Fatal("撤销后 running 应为 false")
 	}
 	if n := h.nat.size(); n != 0 {
-		t.Fatalf("关闭后 NAT 表应清空，实际还剩 %d 条", n)
+		t.Fatalf("撤销后 NAT 表应清空，实际还剩 %d 条", n)
+	}
+	// 系统热点是用户开的，撤销接管不能动它。
+	if !be.active {
+		t.Fatal("撤销接管不该关闭系统热点")
 	}
 }
 
-func TestStopOnIdleIsNoop(t *testing.T) {
+func TestDetachOnIdleIsNoop(t *testing.T) {
 	h := newFakeHotspot(&fakeBackend{})
-	if h.StopAsync() {
-		t.Fatal("没在跑的时候不需要启动关闭流程")
+	if h.DetachAsync() {
+		t.Fatal("没在接管的时候不需要走撤销流程")
 	}
 }
 
-type failingBackend struct{ fakeBackend }
+func TestSystemHotspotGoneStopsAttach(t *testing.T) {
+	be := &fakeBackend{active: true}
+	h := newFakeHotspot(be)
+	t.Cleanup(func() { _ = h.Detach() })
 
-func (f *failingBackend) Enable(string, string) error { return errNoTether }
+	h.AttachAsync()
+	waitState(t, h, "等待接管完成", func(s HotspotState) bool { return s.Running })
 
-var errNoTether = &net.AddrError{Err: "无法开启移动热点", Addr: "wifi"}
+	// 用户在系统设置里关掉了移动热点。
+	be.setActive(false)
+	st := waitState(t, h, "等待自动收摊", func(s HotspotState) bool { return !s.Running })
+	if !strings.Contains(st.Note, "已关闭") {
+		t.Fatalf("自动收摊要给出原因，实际 note=%q", st.Note)
+	}
+}
