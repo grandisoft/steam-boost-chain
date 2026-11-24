@@ -45,11 +45,16 @@ cloudsave/              云存档+ 的引擎（bin/ludonimbus-bridge.exe、ludon
 install-steamos.sh      SteamOS 安装脚本
 ```
 
+源码树里还有两块跟云存档+ 有关：`third_party/ludonimbus/` 是上游引擎源码（只读，
+更新用 `tools/update-ludonimbus.sh`），`tools/ludonimbus-bridge/` 是我们写的 JSON
+桥（独立 Rust workspace，path 依赖上游 `crates/core`）。
+
 界面层在 `app/`：`sbs/context.py` 负责核心进程与配置，`sbs/pages_*.py` 是各页面
 （`pages_plugins.py` 是插件页、`pages_dns.py` 是分路解析页、`pages_cloudsave.py` 是
 云存档+ 页，侧栏的「插件」分组由 `window.py` 生成、分类文案在 `sbs/plugin_kinds.py`），
-`sbs/dns_split.py` 生成 dnscrypt-proxy 的配置并托管两个实例，`sbs/ludonimbus.py` 探测/安装/
-启动 Ludonimbus 并解析它的 `config.json`、`state.json`，`sbs/ai_assist.py` 负责调用 AI
+`sbs/dns_split.py` 生成 dnscrypt-proxy 的配置并托管两个实例，`sbs/ludonimbus.py` 封装的
+是随包发布的同步引擎（调 `cloudsave/bin/ludonimbus-bridge.exe`，解析它输出的 JSON），
+`sbs/ai_assist.py` 负责调用 AI
 接口并清洗生成出来的插件，`sbs/covers.py` 给游戏卡片找封面（没有就按名字画一张占位图），
 `sbs/sysproxy.py` / `sbs/steamops.py` 处理注册表、`steamwebhelper` 与进程枚举。
 插件加载在核心侧：`internal/core/plugins.go`。
