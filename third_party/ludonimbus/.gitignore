@@ -1,0 +1,16 @@
+/target/
+**/node_modules/
+/app/dist/
+/app/src-tauri/gen/
+/app/src-tauri/binaries/*
+!/app/src-tauri/binaries/.gitkeep
+/app/src-tauri/plugin/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+/app/public/mock-art/
+.claude/
+*.tsbuildinfo
+/secrets.local.env

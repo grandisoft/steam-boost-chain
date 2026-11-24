@@ -1,0 +1,25 @@
+[package]
+name = "ludonimbus-app"
+description = "Ludonimbus desktop app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ludonimbus-core.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+rfd = "0.15"
+opener = { version = "0.7", features = ["reveal"] }
+tiny_http = "0.12"
+percent-encoding = "2"
+rand = "0.8"
+tokio = { version = "1", features = ["time"] }
