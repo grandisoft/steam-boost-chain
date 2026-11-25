@@ -1129,7 +1129,8 @@ class PluginsPage(QWidget):
         self.ctx.rescan_plugins()
 
     def _plugins(self) -> list[dict[str, Any]]:
-        plugins = [p for p in self.ctx.config.get("games") or []
+        # 隐藏插件（链式热点）不进列表：老配置里留着 JSON 也看不见。
+        plugins = [p for p in plugin_kinds.visible(self.ctx.config.get("games") or [])
                    if plugin_kinds.kind_of(p) == self.kind]
         return list(plugins)
 

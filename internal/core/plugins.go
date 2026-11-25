@@ -47,10 +47,18 @@ type pluginDoc struct {
 	Catalog int `json:"catalog,omitempty"`
 }
 
+// hiddenPluginIDs 是不再对外的插件。旧版本留在 plugins/ 目录里的文件仍会被
+// 跳过：既不出现在配置/界面里，也不会被自动接管拉起来。代码保留在仓库里，
+// 想恢复时从这里删掉 id 即可。
+var hiddenPluginIDs = map[string]bool{
+	HotspotPluginID: true, // 链式热点：实测接管不到热点流量，暂时下线
+}
+
 // LoadPlugins reads every *.json in the plugins directory.
 //
 // 单个插件文件写坏了不会拖累其它插件：坏文件被跳过，错误通过返回值报告，
-// 调用方通常只在"一个都没加载成功"时才需要在意它。
+// 调用方通常只在"一个都没加载成功"时才需要在意它。hiddenPluginIDs 里的插件
+// 会被静默忽略——老用户升级上来时目录里还留着它的 JSON，但不能再冒出来。
 func LoadPlugins(baseDir string) ([]GameProfile, error) {
 	dir := PluginsDir(baseDir)
 	entries, err := os.ReadDir(dir)
@@ -77,6 +85,9 @@ func LoadPlugins(baseDir string) ([]GameProfile, error) {
 		id := strings.TrimSpace(doc.ID)
 		if id == "" {
 			id = strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
+		}
+		if hiddenPluginIDs[id] {
+			continue
 		}
 		enabled := true
 		if doc.Enabled != nil {

@@ -302,8 +302,13 @@ func TestGamesPersistAndNormalize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 6 {
-		t.Fatalf("default config should seed 2 games + dns-split + quick-switch + chain-hotspot + ludonimbus, got %d", len(cfg.Games))
+	if len(cfg.Games) != 5 {
+		t.Fatalf("default config should seed 2 games + dns-split + quick-switch + ludonimbus, got %d", len(cfg.Games))
+	}
+	for _, g := range cfg.Games {
+		if g.ID == HotspotPluginID {
+			t.Fatal("链式热点已下线，不该出现在默认清单里")
+		}
 	}
 
 	games := cfg.GetGames()

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -31,6 +32,8 @@ const (
 
 	// ERROR_INSUFFICIENT_BUFFER：包比缓冲区大，WinDivert 会丢弃并置此错误码。
 	errorInsufficientBuffer = 122
+	// ERROR_NO_DATA：非阻塞 WinDivertRecv 没包时的正常返回（不是故障）。
+	errorNoData = 232
 )
 
 // windivertAddress 对应 WINDIVERT_ADDRESS（x64 下 80 字节）。
@@ -109,6 +112,30 @@ type divertRedirector struct {
 	port     int
 	clients  func() int
 	stopOnce sync.Once
+
+	// 计数器只为排障："驱动打开了"不等于"包真的被改写"。
+	stats redirectCounters
+}
+
+type redirectCounters struct {
+	captured    atomic.Int64
+	capturedIn  atomic.Int64
+	capturedOut atomic.Int64
+	syn         atomic.Int64
+	rewritten   atomic.Int64
+	sendFailed  atomic.Int64
+}
+
+// Stats 让状态接口能报告抓包/改写/发送失败数。
+func (d *divertRedirector) Stats() redirectStatsSnapshot {
+	return redirectStatsSnapshot{
+		Captured:   d.stats.captured.Load(),
+		CapturedIn: d.stats.capturedIn.Load(),
+		CapturedOut: d.stats.capturedOut.Load(),
+		SYN:        d.stats.syn.Load(),
+		Rewritten:  d.stats.rewritten.Load(),
+		SendFailed: d.stats.sendFailed.Load(),
+	}
 }
 
 func (d *divertRedirector) Close() error {
@@ -173,6 +200,11 @@ func (d *divertRedirector) loop() {
 			if err == syscall.Errno(errorInsufficientBuffer) {
 				continue // 超大包，直接丢；TCP 不会走到这里
 			}
+			if err == syscall.Errno(errorNoData) {
+				// 没包时立刻返回（非阻塞）。空转 2ms 免得烧满 CPU。
+				time.Sleep(2 * time.Millisecond)
+				continue
+			}
 			select {
 			case <-d.h.closed:
 				return
@@ -181,6 +213,12 @@ func (d *divertRedirector) loop() {
 			// 持续失败时别空转把 CPU 烧满（句柄失效、驱动被卸载等）。
 			time.Sleep(2 * time.Millisecond)
 			continue
+		}
+		d.stats.captured.Add(1)
+		if addr.outbound() {
+			d.stats.capturedOut.Add(1)
+		} else {
+			d.stats.capturedIn.Add(1)
 		}
 		// 包长以 IP 头里的 totalLen 为准，parseIPv4TCP 会按它截取 p.buf。
 		p, perr := parseIPv4TCP(buf[:n])
@@ -191,9 +229,14 @@ func (d *divertRedirector) loop() {
 		if addr.outbound() {
 			d.rewriteOutbound(p)
 		} else {
+			if p.IsSYN() {
+				d.stats.syn.Add(1)
+			}
 			d.rewriteInbound(p)
 		}
-		_ = d.send(p.buf, &addr)
+		if e := d.send(p.buf, &addr); e != nil {
+			d.stats.sendFailed.Add(1)
+		}
 	}
 }
 
@@ -202,6 +245,7 @@ func (d *divertRedirector) rewriteInbound(p *ipv4TCP) {
 	if p.IsSYN() {
 		d.nat.put(p.SrcIP(), p.SrcPort(), p.DstIP(), p.DstPort())
 		p.SetDst(d.gateway, uint16(d.port))
+		d.stats.rewritten.Add(1)
 		return
 	}
 	// 已经指向本机的包不用再改（重复注入时会发生）。
@@ -210,6 +254,7 @@ func (d *divertRedirector) rewriteInbound(p *ipv4TCP) {
 	}
 	if e := d.nat.lookupByClient(p.SrcIP(), p.SrcPort()); e != nil {
 		p.SetDst(d.gateway, uint16(d.port))
+		d.stats.rewritten.Add(1)
 	}
 }
 
@@ -220,6 +265,7 @@ func (d *divertRedirector) rewriteOutbound(p *ipv4TCP) {
 	}
 	if e := d.nat.lookupByClientDest(p.DstIP(), p.DstPort()); e != nil {
 		p.SetSrc(e.targetIP, e.targetPort)
+		d.stats.rewritten.Add(1)
 	}
 }
 

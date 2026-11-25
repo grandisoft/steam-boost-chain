@@ -200,7 +200,8 @@ class MainWindow(QMainWindow):
     def _plugin_kinds(self) -> list[str]:
         """配置里出现过的插件分类，按登记顺序排，老插件默认算游戏加速。"""
         kinds: list[str] = []
-        for plugin in self.ctx.config.get("games") or []:
+        # 链式热点已下线：老配置里的 JSON 不能再在侧栏生成一个可点入口。
+        for plugin in plugin_kinds.visible(self.ctx.config.get("games") or []):
             kind = plugin_kinds.kind_of(plugin)
             if kind not in kinds:
                 kinds.append(kind)

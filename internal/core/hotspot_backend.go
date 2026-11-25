@@ -34,3 +34,21 @@ func redirectClients(r redirector) int {
 	}
 	return 0
 }
+
+// redirectStatsSnapshot 是接管链路的排障计数器。
+// "接管中"只是驱动打开成功；真正有没有拦到包、有没有改写，全看这里。
+type redirectStatsSnapshot struct {
+	Captured   int64 `json:"captured"`   // Recv 成功返回的包数
+	CapturedIn int64 `json:"capturedIn"` // 其中入站
+	CapturedOut int64 `json:"capturedOut"` // 其中出站
+	SYN        int64 `json:"syn"`        // 看到的入站 SYN 数
+	Rewritten  int64 `json:"rewritten"`  // 实际改写过的包数
+	SendFailed int64 `json:"sendFailed"` // 重新注入失败数
+}
+
+func redirectStats(r redirector) redirectStatsSnapshot {
+	if s, ok := r.(interface{ Stats() redirectStatsSnapshot }); ok {
+		return s.Stats()
+	}
+	return redirectStatsSnapshot{}
+}

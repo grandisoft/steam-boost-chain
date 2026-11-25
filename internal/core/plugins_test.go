@@ -14,8 +14,8 @@ func TestPluginsSeededOnFirstRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 6 {
-		t.Fatalf("want 6 built-in plugins (2 games + dns-split + quick-switch + chain-hotspot + ludonimbus), got %d", len(cfg.Games))
+	if len(cfg.Games) != 5 {
+		t.Fatalf("want 5 built-in plugins (2 games + dns-split + quick-switch + ludonimbus), got %d", len(cfg.Games))
 	}
 	for _, id := range []string{"wuwa-global", "hsr-global", "dns-split"} {
 		path := filepath.Join(dir, "plugins", id+".json")
@@ -113,14 +113,14 @@ func TestBrokenPluginFileIgnored(t *testing.T) {
 	if err == nil {
 		t.Error("expected an error for the broken file")
 	}
-	if len(games) != 6 {
+	if len(games) != 5 {
 		t.Fatalf("healthy plugins should still load, got %d", len(games))
 	}
 	// 重新扫描时坏文件不该把好插件清空
 	if err := cfg.ReloadPlugins(); err != nil && len(cfg.Games) == 0 {
 		t.Fatal(err)
 	}
-	if len(cfg.Games) != 6 {
+	if len(cfg.Games) != 5 {
 		t.Errorf("rescan dropped healthy plugins: %d", len(cfg.Games))
 	}
 }
@@ -459,16 +459,16 @@ func TestSteamAppIDSanitised(t *testing.T) {
 	}
 }
 
-// 老用户的插件目录是旧版本的产物：新版本加的功能插件（链式热点、云存档+）
-// 不在里面，升级后侧栏里就看不到。功能插件缺文件要自动补回；游戏插件是数据，
-// 用户删掉就是不想加速它，不能补。
+// 老用户的插件目录是旧版本的产物：新版本加的功能插件（云存档+）不在里面，
+// 升级后侧栏里就看不到。功能插件缺文件要自动补回；游戏插件是数据，用户删掉
+// 就是不想加速它，不能补。链式热点已下线，不在补回清单里。
 func TestMissingBuiltinsSeededOnUpgrade(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := LoadConfig(filepath.Join(dir, "config.json")); err != nil {
 		t.Fatal(err)
 	}
 	pluginsDir := filepath.Join(dir, "plugins")
-	for _, id := range []string{"chain-hotspot", "ludonimbus", "wuwa-global"} {
+	for _, id := range []string{"ludonimbus", "wuwa-global"} {
 		if err := os.Remove(filepath.Join(pluginsDir, id+".json")); err != nil {
 			t.Fatal(err)
 		}
@@ -478,7 +478,7 @@ func TestMissingBuiltinsSeededOnUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"chain-hotspot", "ludonimbus"} {
+	for _, id := range []string{"ludonimbus"} {
 		if _, err := os.Stat(filepath.Join(pluginsDir, id+".json")); err != nil {
 			t.Errorf("%s 应该在加载时被补回: %v", id, err)
 		}
@@ -494,6 +494,41 @@ func TestMissingBuiltinsSeededOnUpgrade(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(pluginsDir, "wuwa-global.json")); err == nil {
 		t.Error("游戏插件被删掉后不该补回，那是用户的选择")
+	}
+}
+
+// 链式热点已下线：老版本留在 plugins/ 里的 JSON 也不许再冒出来。
+func TestHiddenHotspotPluginStaysHidden(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := LoadConfig(filepath.Join(dir, "config.json")); err != nil {
+		t.Fatal(err)
+	}
+	// 模拟老用户升级：磁盘上还留着一份 chain-hotspot.json。
+	if err := SavePlugin(dir, DefaultHotspotPlugin()); err != nil {
+		t.Fatal(err)
+	}
+	games, err := LoadPlugins(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range games {
+		if g.ID == HotspotPluginID {
+			t.Fatal("隐藏插件不该被LoadPlugins读出来")
+		}
+	}
+	cfg, err := LoadConfig(filepath.Join(dir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range cfg.Games {
+		if g.ID == HotspotPluginID {
+			t.Fatal("隐藏插件不该进入配置清单")
+		}
+	}
+	for _, d := range DefaultPlugins() {
+		if d.ID == HotspotPluginID {
+			t.Fatal("隐藏插件不该留在默认播种清单里")
+		}
 	}
 }
 

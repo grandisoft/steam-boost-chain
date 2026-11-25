@@ -118,7 +118,19 @@ if command -v "$CARGO_BIN" >/dev/null 2>&1; then
   cp "$CARGO_TARGET_DIR/release/ludonimbus-run.exe" .build/
   CLOUD_READY=1
 else
-  echo "==> 跳过云存档引擎：没找到 cargo（装 rustup 后重跑）"
+  # 没有 Rust 工具链时，用上一次编译留下的产物继续出包，别把云存档+ 弄丢。
+  RUST_RELEASE="${CARGO_TARGET_DIR:-$PWD/.build/rust-target}/release"
+  for name in ludonimbus-bridge.exe ludonimbus-run.exe; do
+    if [ ! -f ".build/$name" ] && [ -f "$RUST_RELEASE/$name" ]; then
+      cp "$RUST_RELEASE/$name" ".build/$name"
+    fi
+  done
+  if [ -f .build/ludonimbus-bridge.exe ] && [ -f .build/ludonimbus-run.exe ]; then
+    echo "==> 没找到 cargo，沿用已编译的云存档引擎"
+    CLOUD_READY=1
+  else
+    echo "==> 跳过云存档引擎：没找到 cargo（装 rustup 后重跑）"
+  fi
 fi
 
 echo "==> 代码签名（Windows）"

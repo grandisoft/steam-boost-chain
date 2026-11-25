@@ -58,6 +58,14 @@ DNS = {
                   "enabled": False, "hosts": []}],
     "settings": {},
 }
+HIDDEN_HOTSPOT = {
+    "id": "chain-hotspot",
+    "kind": "hotspot",
+    "name": "链式热点",
+    "enabled": True,
+    "features": [],
+    "settings": {"mode": "split", "autoStart": False},
+}
 
 
 def setUpModule() -> None:
@@ -123,6 +131,21 @@ class PluginGroupTest(unittest.TestCase):
             tool_page = win.pages["plugin:tool"]
             self.assertEqual([p["id"] for p in game_page._plugins()], ["wuwa-global"])
             self.assertEqual([p["id"] for p in tool_page._plugins()], ["demo-tool"])
+        finally:
+            win.deleteLater()
+
+    def test_hidden_hotspot_gets_no_sidebar_entry(self) -> None:
+        # 链式热点已下线：即便老配置里还带着它，也不能出现分类入口或卡片。
+        win = self._window([GAME, HIDDEN_HOTSPOT])
+        try:
+            self.assertNotIn("plugin:hotspot", win.nav_buttons)
+            self.assertNotIn("plugin:hotspot", win.pages)
+            items = win.plugin_nav_box.findChildren(NavButton)
+            self.assertEqual(len(items), 1)
+            self.assertIn("游戏加速", items[0].text())
+            self.assertEqual(
+                [p["id"] for p in win.pages["plugin:game"]._plugins()],
+                ["wuwa-global"])
         finally:
             win.deleteLater()
 

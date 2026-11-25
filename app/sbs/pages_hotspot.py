@@ -1,7 +1,9 @@
-"""「链式热点」插件页：认领系统热点、接管流量、选模式、装驱动。
+"""「链式热点」插件页（已下线，仅保留代码，界面不再提供入口）：认领系统热点、接管流量、选模式、装驱动。
 
-热点本身不在这里开关——那是 Windows「设置 → 网络和 Internet → 移动热点」
-的事。页面只负责告诉用户现在是什么状况，以及把接管挂上去或摘下来。
+插件已从侧栏与插件列表隐藏（见 plugin_kinds.HIDDEN_KINDS），本模块只作归档，
+日后修复后可以恢复。热点本身不在这里开关——那是 Windows「设置 → 网络和
+Internet → 移动热点」的事。页面只负责告诉用户现在是什么状况，以及把接管
+挂上去或摘下来。
 """
 
 from __future__ import annotations
@@ -325,6 +327,15 @@ class HotspotPage(QWidget):
         if st.get("gateway"):
             parts.append(f"网关 {st['gateway']}")
         parts.append("模式：" + ("全局（全部走上游）" if mode == "global" else "分路（按规则）"))
+        # running 只说明驱动打开了；抓包/改写计数才能判断流量有没有真被接住。
+        stats = st.get("stats") or {}
+        if stats.get("captured") or stats.get("rewritten"):
+            parts.append(
+                f"抓包 {stats.get('captured', 0)} / 入站 {stats.get('capturedIn', 0)}"
+                f" / SYN {stats.get('syn', 0)} / 改写 {stats.get('rewritten', 0)}"
+            )
+            if stats.get("sendFailed"):
+                parts.append(f"注入失败 {stats['sendFailed']}")
         self.detail_label.setText(" · ".join(parts))
 
         note = str(st.get("note") or "")

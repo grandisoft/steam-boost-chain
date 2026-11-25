@@ -50,8 +50,13 @@ class FakeClient:
 
 
 class HotspotKindTest(unittest.TestCase):
-    def test_kind_is_registered(self) -> None:
-        self.assertIn(plugin_kinds.HOTSPOT, plugin_kinds.KINDS)
+    def test_kind_is_hidden(self) -> None:
+        # 插件已下线：分类和 id 都进隐藏清单，老配置里的 JSON 也不能冒出来。
+        self.assertIn(plugin_kinds.HOTSPOT, plugin_kinds.HIDDEN_KINDS)
+        self.assertIn("chain-hotspot", plugin_kinds.HIDDEN_PLUGIN_IDS)
+        self.assertTrue(plugin_kinds.is_hidden(PLUGIN))
+        self.assertEqual(plugin_kinds.visible([PLUGIN]), [])
+        # 文案与页面模块保留，方便日后恢复。
         self.assertEqual(plugin_kinds.title(plugin_kinds.HOTSPOT), "链式热点")
         self.assertTrue(plugin_kinds.note(plugin_kinds.HOTSPOT))
 

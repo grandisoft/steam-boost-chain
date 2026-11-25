@@ -292,7 +292,11 @@ func DefaultSwitcherPlugin() GameProfile {
 // 网卡上的流量接到本程序（见 hotspot.go）。features 留空，配置全在 settings 里。
 const HotspotKind = "hotspot"
 
-// DefaultHotspotPlugin 是内置的链式热点插件。
+// DefaultHotspotPlugin 是链式热点插件的定义，当前已下线。
+//
+// 实测系统热点上的客户端流量没有进入被接管的网卡，插件无法可靠工作，
+// 因此从默认清单里移除，并由 plugins.go 的 hiddenPluginIDs 过滤旧文件。
+// 实现代码原样保留，日后要恢复只需撤销这两处改动。
 //
 // 热点由 Windows 提供（设置 → 网络和 Internet → 移动热点），本程序只负责
 // 接管。默认分路模式：热点客户端先经过本程序，再按规则决定走上游还是直连。
@@ -340,7 +344,7 @@ func DefaultPlugins() []GameProfile {
 	out := DefaultGames()
 	out = append(out, DefaultDNSPlugins()...)
 	out = append(out, DefaultSwitcherPlugin())
-	out = append(out, DefaultHotspotPlugin())
+	// 链式热点已下线：不再播种（见 plugins.go 的 hiddenPluginIDs）。
 	return append(out, DefaultCloudSavePlugin())
 }
 

@@ -63,6 +63,23 @@ def kind_of(plugin: dict[str, Any]) -> str:
     return str(plugin.get("kind") or GAME)
 
 
+# 已下线插件：老版本 configs/plugins 目录里还会留着它，但不能再进入侧栏、
+# 插件列表或任何可点入口。相关实现代码留在仓库里，恢复时删掉这两行即可。
+HIDDEN_PLUGIN_IDS = frozenset({"chain-hotspot"})
+HIDDEN_KINDS = frozenset({HOTSPOT})
+
+
+def is_hidden(plugin: dict[str, Any]) -> bool:
+    """插件是否已下线（按 id 或 kind 判断）。"""
+    return (str(plugin.get("id") or "") in HIDDEN_PLUGIN_IDS
+            or kind_of(plugin) in HIDDEN_KINDS)
+
+
+def visible(plugins: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """过滤掉已下线的插件，供侧栏分类与插件列表共用。"""
+    return [p for p in plugins or [] if not is_hidden(p)]
+
+
 def title(kind: str) -> str:
     return str((KINDS.get(kind) or {}).get("title") or kind)
 

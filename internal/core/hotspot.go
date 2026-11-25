@@ -86,6 +86,8 @@ type HotspotState struct {
 	Connections   int64 `json:"connections"`
 	BytesUp       int64 `json:"bytesUp"`
 	BytesDown     int64 `json:"bytesDown"`
+	// 接管链路计数器：running 只代表驱动打开，这些才说明包有没有真的被改写。
+	Stats redirectStatsSnapshot `json:"stats"`
 	// Busy / Phase 表示正在接管或撤销接管的中间态（attaching / detaching）。
 	// 装防火墙规则 + 开驱动要几秒，接口改成后台执行，界面靠轮询看进度。
 	Busy  bool   `json:"busy"`
@@ -164,8 +166,9 @@ func (h *Hotspot) State() HotspotState {
 	st.Connections = h.conns.Load()
 	st.BytesUp = h.up.Load()
 	st.BytesDown = h.down.Load()
-	if st.Running && red != nil {
+	if red != nil {
 		st.Clients = redirectClients(red)
+		st.Stats = redirectStats(red)
 	}
 	return st
 }
@@ -524,12 +527,14 @@ func (h *Hotspot) watchSystem(ctx context.Context) {
 			if _, ok := h.backend.SystemActive(); ok {
 				continue
 			}
-			h.teardown()
+			// 先把原因写进 Note 再 teardown：teardown 会把 Running 置 false，
+			// 界面/测试看到状态翻转时就必须已经能读到这条说明。
 			h.mu.Lock()
 			if h.state.Error == "" {
 				h.state.Note = "系统「移动热点」已关闭，接管已停止。重新打开热点后点一次「开始接管」即可。"
 			}
 			h.mu.Unlock()
+			h.teardown()
 			return
 		}
 	}
