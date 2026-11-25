@@ -1,7 +1,7 @@
 package core
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -224,11 +224,18 @@ func (h *Hotspot) Attach() error {
 
 	red, rerr := h.backend.Attach(h.nat, info, HotspotListenPort)
 	if rerr != nil {
-		// 监听起来了但流量没接管：如实告诉用户，别让他以为设备能上网。
+		// 监听起来了但流量没接管：不能留着 running=true 骗人——设备连着热点
+		// 能上网，但走的是 ICS 直连，页面上却显示"接管中"。撤销监听，把失败
+		// 写进 Error（接口 ok:false、界面飘红），Note 只放操作指引。
 		h.mu.Lock()
-		h.state.Note = "已经盯住热点网关，但流量接管失败：" + rerr.Error() +
-			"（装好驱动后点一次「停止接管」再点「开始接管」即可）"
+		h.state.Note = "请确认程序以管理员身份运行（启动时会有 UAC 提示），" +
+			"再点一次「开始接管」"
 		h.mu.Unlock()
+		h.teardown()
+		h.wg.Wait()
+		h.nat.reset()
+		h.fail(rerr)
+		return rerr
 	} else {
 		h.mu.Lock()
 		if h.state.Running {
@@ -389,9 +396,16 @@ func (h *Hotspot) handle(ctx context.Context, conn net.Conn) {
 	}
 	targetIP, targetPort := entry.targetIP, entry.targetPort
 
-	br := bufio.NewReaderSize(conn, sniffLimit)
-	head, _ := br.Peek(sniffLimit)
+	// 只读一次就够：TLS ClientHello / HTTP 请求头通常已经随第一个包到达。
+	// 用 bufio.Peek(sniffLimit) 会一直阻塞到缓冲区凑满 4096 字节或超时，
+	// 而客户端正等着服务端回 hello，不会再发数据——每条连接都会白等 15 秒
+	// 才拨上游。读到的字节要回放给上游，否则 ClientHello 会被吞掉。
+	head := make([]byte, sniffLimit)
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	headN, _ := conn.Read(head)
+	head = head[:headN]
 	sniffed := Sniff(head)
+	upstreamReader := io.MultiReader(bytes.NewReader(head), conn)
 
 	host := sniffed.Host
 	if host == "" {
@@ -440,7 +454,7 @@ func (h *Hotspot) handle(ctx context.Context, conn net.Conn) {
 	var nUp, nDown int64
 	done := make(chan struct{}, 2)
 	go func() {
-		n, _ := io.Copy(&countWriter{w: upstream, n: &nUp}, br)
+		n, _ := io.Copy(&countWriter{w: upstream, n: &nUp}, upstreamReader)
 		if tcp, ok := upstream.(*net.TCPConn); ok && n > 0 {
 			_ = tcp.CloseWrite()
 		}

@@ -329,11 +329,11 @@ class HotspotPage(QWidget):
 
         note = str(st.get("note") or "")
         error = str(st.get("error") or "")
-        if error:
-            self.error_label.setText(error)
-            self.error_label.show()
-        elif note:
-            self.error_label.setText(note)
+        # 失败原因和操作指引都要留着：只显示 error 的话，用户看不到"要以管理员
+        # 身份重启"这一条，只知道失败却不知道怎么解。
+        message = "；".join(x for x in (error, note) if x)
+        if message:
+            self.error_label.setText(message)
             self.error_label.show()
         else:
             self.error_label.hide()

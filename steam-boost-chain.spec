@@ -91,6 +91,9 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
+    # 链式热点要在 IP 层接管流量，WinDivertOpen 需要管理员令牌；
+    # GUI 提权后由它拉起的核心继承同一令牌，不用单独给核心做提权。
+    uac_admin=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

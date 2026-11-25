@@ -128,19 +128,32 @@ func TestAttachWithoutSystemHotspotFails(t *testing.T) {
 	}
 }
 
-func TestAttachBackendFailureKeepsListenerAndNotes(t *testing.T) {
+func TestAttachBackendFailureRollsBack(t *testing.T) {
 	be := &fakeBackend{active: true, attachErr: errors.New("WinDivertOpen 失败")}
 	h := newFakeHotspot(be)
 	t.Cleanup(func() { _ = h.Detach() })
 
 	h.AttachAsync()
-	st := waitState(t, h, "等待接管落地", func(s HotspotState) bool { return s.Running && !s.Busy })
-	if !strings.Contains(st.Note, "接管失败") {
-		t.Fatalf("驱动失败要如实提示，实际 note=%q", st.Note)
+	st := waitState(t, h, "等待失败落地", func(s HotspotState) bool { return !s.Busy && s.Error != "" })
+	// 接管没挂上时设备仍在走 ICS 直连，绝不能显示"运行中"。
+	if st.Running {
+		t.Fatal("驱动打不开时不该留在运行中状态")
 	}
-	if st.Error != "" {
-		t.Fatalf("热点还在、只是没接管，不该报 error，实际 %q", st.Error)
+	if !strings.Contains(st.Error, "WinDivertOpen 失败") {
+		t.Fatalf("要把真实失败原因透出，实际 error=%q", st.Error)
 	}
+	if !strings.Contains(st.Note, "管理员") {
+		t.Fatalf("要给出管理员提示，实际 note=%q", st.Note)
+	}
+	if n := h.nat.size(); n != 0 {
+		t.Fatalf("失败后 NAT 表应清空，实际还剩 %d 条", n)
+	}
+	// 监听器也要撤掉：下次点「开始接管」能重新绑定同一地址。
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", "18899"))
+	if err != nil {
+		t.Fatalf("失败后监听端口应释放：%v", err)
+	}
+	_ = ln.Close()
 }
 
 func TestDetachReleasesListenerAndNAT(t *testing.T) {
